@@ -1,65 +1,8 @@
 import SwiftUI
 
-struct ConnectScreen: View {
-    @EnvironmentObject var state: AppState
-    @StateObject private var waker = Waker()
-
-    var body: some View {
-        List {
-            Section(header: Text("Camera")) {
-                row("State", state.connected ? "Connected" : "Not connected")
-                if let info = state.info {
-                    row("Network", info.ssid ?? "?")
-                    row("Firmware", info.firmware ?? "?")
-                    row("Battery level", info.battery.map(String.init) ?? "?")
-                    row("Card", info.cardState == 0 ? "None" : info.cardState.map(String.init) ?? "?")
-                }
-            }
-            if let wake = state.model?.wake {
-                Section(
-                    header: Text("Wake over Bluetooth"),
-                    footer: Text("After waking the camera, join its \(state.model?.ssidPrefix ?? "")… network in Settings → Wi-Fi, then come back. With several cameras, the strongest signal is usually the nearest.")
-                ) {
-                    ForEach(waker.feeders) { feeder in
-                        VStack(alignment: .leading) {
-                            HStack {
-                                Text(feeder.name)
-                                Spacer()
-                                Text("\(feeder.rssi) dBm").foregroundColor(.secondary)
-                            }
-                            ProgressView(value: min(max(Double(feeder.rssi + 100) / 60, 0), 1))
-                            HStack {
-                                Button("Wake") { waker.set(feeder, on: true) }
-                                Spacer()
-                                Button("Wi-Fi off") { waker.set(feeder, on: false) }
-                            }
-                            // Keeps the two buttons of a row independent.
-                            .buttonStyle(.borderless)
-                            .disabled(waker.busy)
-                        }
-                    }
-                    Button("Find cameras") { waker.scan(wake) }
-                    if !waker.status.isEmpty {
-                        Text(waker.status).font(.footnote)
-                    }
-                }
-            }
-        }
-        .navigationTitle("Birdcam")
-        .onDisappear { waker.stop() }
-    }
-
-    private func row(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label)
-            Spacer()
-            Text(value).foregroundColor(.secondary)
-        }
-    }
-}
-
 struct SettingsScreen: View {
     @EnvironmentObject var state: AppState
+    @ObservedObject var waker: Waker
     @State private var settings: [Setting] = []
 
     var body: some View {
@@ -74,10 +17,61 @@ struct SettingsScreen: View {
             Button("Set camera clock to this phone's time") {
                 state.run { try await $0.send("sync_clock") }
             }
+            cameraSection
+            bluetoothSection
         }
         .navigationTitle("Settings")
         .onAppear(perform: load)
         .onChange(of: state.connected) { if $0 { load() } }
+    }
+
+    private var cameraSection: some View {
+        Section(header: Text("Camera")) {
+            row("State", state.connected ? "Connected" : "Not connected")
+            if let info = state.info {
+                row("Network", info.ssid ?? "?")
+                row("Firmware", info.firmware ?? "?")
+                row("Battery", info.batteryLevel?.capitalized ?? "?")
+                row("Card", info.cardState == 0 ? "None" : info.cardState.map(String.init) ?? "?")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var bluetoothSection: some View {
+        if let wake = state.model?.wake {
+            Section(header: Text("Bluetooth"), footer: Text(footer)) {
+                if waker.remembered == nil {
+                    FeederList(waker: waker)
+                    Button("Find cameras") { waker.search(wake) }
+                } else {
+                    Button("Turn the camera's Wi-Fi off") { waker.switchWifi(wake, on: false) }
+                        .disabled(waker.busy)
+                    Button("Forget this camera", role: .destructive) { waker.forget() }
+                }
+            }
+        }
+    }
+
+    private var footer: String {
+        switch waker.phase {
+        case .searching: return "Searching…"
+        case .waking: return "Talking to the camera…"
+        case .off: return "Sent. The camera's Wi-Fi turns off shortly."
+        case .failed(let reason): return reason
+        case .idle, .awake:
+            return waker.remembered == nil
+                ? "Choosing a camera also wakes it."
+                : "Turning the Wi-Fi off when you are done saves the camera's battery."
+        }
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            Text(value).foregroundColor(.secondary)
+        }
     }
 
     private func title(_ key: String) -> String {

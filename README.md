@@ -84,11 +84,16 @@ Built from Linux with the Swift and xtool shell of `../test-ios-linux` (set
 ./ios/build.sh install    # sign and install on a plugged-in iPhone
 ```
 
-Wake the camera in the app, join its WiFi in iOS Settings, then return to the
-app and allow local network access.
+The first time, choose your camera from the Bluetooth list; the app remembers it
+and wakes it when opened. Join its WiFi in iOS Settings, return to the app and
+allow local network access: the live picture starts by itself; tap it to pause,
+which saves battery. Files and settings
+are behind the two buttons at the top. Turn the camera's WiFi off from Settings
+in the app when you are done.
 
-The Live tab saves photos and videos of the live picture to Photos, so no card is
-needed. They have the stream's size (848x480).
+The shutter and video buttons save the live picture to Photos, so no card is
+needed. They have the stream's size (848x480). Pinch or double tap to zoom; turn
+the phone for full screen.
 
 ## Hardware findings
 

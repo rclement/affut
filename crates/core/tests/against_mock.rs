@@ -25,6 +25,7 @@ fn info_from_captured_replies() {
     assert_eq!(info.ssid.as_deref(), Some("CAM_a8f8"));
     assert_eq!(info.firmware.as_deref(), Some("ZX-5470CLSF_20240129"));
     assert_eq!(info.battery, Some(1));
+    assert_eq!(info.battery_level, Some(birdcam_core::types::BatteryLevel::Medium));
     assert_eq!(info.card_state, Some(0));
 }
 

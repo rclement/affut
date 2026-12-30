@@ -26,6 +26,7 @@ struct DeviceInfo: Decodable {
     let ssid: String?
     let firmware: String?
     let battery: Int?
+    let batteryLevel: String?
     let cardState: Int?
 }
 

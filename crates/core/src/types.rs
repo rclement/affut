@@ -9,12 +9,24 @@ pub enum Mode {
     Playback = 2,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BatteryLevel {
+    Full,
+    Medium,
+    Low,
+    Empty,
+    Charging,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct DeviceInfo {
     pub ssid: Option<String>,
     pub firmware: Option<String>,
     /// Raw battery level. The scale is not verified.
     pub battery: Option<i64>,
+    /// The level the raw value stands for, if the protocol knows it.
+    pub battery_level: Option<BatteryLevel>,
     /// Raw card state; 0 means no card.
     pub card_state: Option<i64>,
     pub card_free: Option<i64>,

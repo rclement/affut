@@ -15,7 +15,7 @@ pub use commands::{cmd, is_destructive, is_query, timeout};
 use crate::camera::{Camera, Confirmed, MediaStream, Options};
 use crate::error::{Error, Result};
 use crate::transport::{Exchange, Request, Transport};
-use crate::types::{DeviceInfo, LiveLinks, MediaFile, Mode, Setting};
+use crate::types::{BatteryLevel, DeviceInfo, LiveLinks, MediaFile, Mode, Setting};
 
 /// Handle on one camera. Cheap to clone; clones share the request queue.
 #[derive(Clone)]
@@ -193,10 +193,12 @@ impl Camera for Novatek {
                 Err(_) => Ok(None),
             }
         }
+        let battery = optional(self.value(cmd::BATTERY))?;
         Ok(DeviceInfo {
             ssid: optional(self.field(cmd::WIFI_INFO, "SSID"))?,
             firmware: optional(self.field(cmd::FIRMWARE_VERSION, "String"))?,
-            battery: optional(self.value(cmd::BATTERY))?,
+            battery,
+            battery_level: battery.and_then(battery_level),
             card_state: optional(self.value(cmd::CARD_STATE))?,
             card_free: optional(self.value(cmd::CARD_FREE))?,
             card_total: optional(self.value(cmd::CARD_TOTAL))?,
@@ -375,5 +377,18 @@ fn unparsed(cmd: u32, reason: &str) -> Error {
     Error::Unparsed {
         cmd,
         reason: reason.into(),
+    }
+}
+
+/// The scale commonly reported for this protocol family, where 4 is
+/// "exhausted". Not verified on hardware beyond the value 1.
+fn battery_level(raw: i64) -> Option<BatteryLevel> {
+    match raw {
+        0 => Some(BatteryLevel::Full),
+        1 => Some(BatteryLevel::Medium),
+        2 => Some(BatteryLevel::Low),
+        3 | 4 => Some(BatteryLevel::Empty),
+        5 => Some(BatteryLevel::Charging),
+        _ => None,
     }
 }

@@ -144,17 +144,27 @@ private struct Running {
 final class LivePlayer: ObservableObject {
     @Published private(set) var sink: VideoSink?
     @Published private(set) var error: String?
+    @Published private(set) var reconnecting = false
     /// When the recording to the phone began.
     @Published private(set) var recordingSince: Date?
     /// Outcome of the last photo or video.
     @Published private(set) var saved = ""
     private var running: Running?
+    /// Drops in a row, to give up on a camera that will not stream.
+    private var drops = 0
+    private var openedAt = Date()
     /// Changes on every start and stop, to drop late results.
     private var generation = 0
 
     func start(_ camera: Camera) {
         stop()
+        drops = 0
+        open(camera)
+    }
+
+    private func open(_ camera: Camera) {
         error = nil
+        openedAt = Date()
         let wanted = generation
         Task { [self] in
             do {
@@ -164,8 +174,7 @@ final class LivePlayer: ObservableObject {
                 sink.onFailure = { [weak self] reason in
                     DispatchQueue.main.async {
                         guard let self, wanted == self.generation else { return }
-                        self.stop()
-                        self.error = reason
+                        self.dropped(camera, reason)
                     }
                 }
                 let context = Unmanaged.passRetained(sink)
@@ -175,14 +184,36 @@ final class LivePlayer: ObservableObject {
                 }
                 running = Running(stream: stream, sink: context)
                 self.sink = sink
+                reconnecting = false
             } catch {
-                if wanted == generation { self.error = error.localizedDescription }
+                if wanted == generation { dropped(camera, error.localizedDescription) }
             }
+        }
+    }
+
+    /// Try again a few times, further apart each time, before showing why.
+    private func dropped(_ camera: Camera, _ reason: String) {
+        // A stream that had been running well starts the count again.
+        if sink != nil && Date().timeIntervalSince(openedAt) > 60 { drops = 0 }
+        stop()
+        guard drops < 3 else {
+            error = reason
+            return
+        }
+        drops += 1
+        reconnecting = true
+        let wanted = generation
+        let pause = UInt64(1) << (drops - 1)
+        Task { [self] in
+            try? await Task.sleep(nanoseconds: pause * 1_000_000_000)
+            if wanted == generation { open(camera) }
         }
     }
 
     func savePhoto() {
         guard let sink else { return }
+        // So that the same outcome twice is still announced.
+        saved = ""
         Task {
             guard let image = sink.snapshot() else {
                 saved = "No picture yet."
@@ -202,8 +233,6 @@ final class LivePlayer: ObservableObject {
             try sink?.startRecording()
             recordingSince = Date()
             saved = ""
-            // A locked screen would end the recording.
-            UIApplication.shared.isIdleTimerDisabled = true
         } catch {
             saved = error.localizedDescription
         }
@@ -211,7 +240,6 @@ final class LivePlayer: ObservableObject {
 
     func stopRecording() {
         recordingSince = nil
-        UIApplication.shared.isIdleTimerDisabled = false
         guard let recorder = sink?.takeRecorder() else { return }
         // Finish writing even if the app is being left.
         let background = UIApplication.shared.beginBackgroundTask()
@@ -238,13 +266,15 @@ final class LivePlayer: ObservableObject {
         // Whatever was recorded is kept, however the stream ends.
         stopRecording()
         generation += 1
+        reconnecting = false
         running?.stop()
         running = nil
         sink = nil
     }
 }
 
-private struct VideoView: UIViewRepresentable {
+/// The live picture. Pinch to zoom, double tap to zoom in or back out.
+struct VideoView: UIViewRepresentable {
     final class Host: UIView {
         var video: CALayer? {
             didSet {
@@ -260,75 +290,61 @@ private struct VideoView: UIViewRepresentable {
         }
     }
 
-    let layer: CALayer
+    final class Zoom: UIScrollView, UIScrollViewDelegate {
+        let host = Host()
+        var onTap: () -> Void = {}
 
-    func makeUIView(context: Context) -> Host { Host() }
-
-    func updateUIView(_ view: Host, context: Context) {
-        if view.video !== layer { view.video = layer }
-    }
-}
-
-struct LiveScreen: View {
-    @EnvironmentObject var state: AppState
-    @Environment(\.scenePhase) private var phase
-    @StateObject private var player = LivePlayer()
-    @State private var recording = false
-
-    private var hasCard: Bool { state.info?.cardState != 0 }
-
-    var body: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                Color.black
-                if let sink = player.sink {
-                    VideoView(layer: sink.layer)
-                } else {
-                    Text(player.error ?? "Stopped").foregroundColor(.gray).padding()
-                }
-            }
-            .aspectRatio(16 / 9, contentMode: .fit)
-
-            Button(player.sink == nil ? "Start live view" : "Stop live view") {
-                if player.sink == nil, let camera = state.camera {
-                    player.start(camera)
-                } else {
-                    player.stop()
-                }
-            }
-            HStack(spacing: 24) {
-                Button { player.savePhoto() } label: { Label("Photo", systemImage: "camera") }
-                if let since = player.recordingSince {
-                    Button { player.stopRecording() } label: {
-                        Label { Text(since, style: .timer) } icon: { Image(systemName: "stop.circle.fill") }
-                    }
-                    .foregroundColor(.red)
-                } else {
-                    Button { player.startRecording() } label: { Label("Video", systemImage: "record.circle") }
-                }
-            }
-            .disabled(player.sink == nil)
-            Text(player.saved.isEmpty ? "Saved on this iPhone, from the live picture." : player.saved)
-                .font(.footnote).foregroundColor(.secondary)
-
-            Divider()
-            Text(hasCard ? "On the camera's card" : "No card in the camera")
-                .font(.footnote).foregroundColor(.secondary)
-            HStack(spacing: 24) {
-                Button("Take photo") { state.run { try await $0.send("take_photo") } }
-                Button(recording ? "Stop recording" : "Record") {
-                    let on = !recording
-                    state.run {
-                        try await $0.send("record", ["on": on])
-                        await MainActor.run { recording = on }
-                    }
-                }
-            }
-            .disabled(!hasCard)
-            Spacer()
+        init() {
+            super.init(frame: .zero)
+            delegate = self
+            maximumZoomScale = 5
+            showsVerticalScrollIndicator = false
+            showsHorizontalScrollIndicator = false
+            contentInsetAdjustmentBehavior = .never
+            addSubview(host)
+            let tap = UITapGestureRecognizer(target: self, action: #selector(doubleTap))
+            tap.numberOfTapsRequired = 2
+            addGestureRecognizer(tap)
+            let single = UITapGestureRecognizer(target: self, action: #selector(singleTap))
+            single.require(toFail: tap)
+            addGestureRecognizer(single)
         }
-        .navigationTitle("Live")
-        .onDisappear { player.stop() }
-        .onChange(of: phase) { if $0 != .active { player.stop() } }
+
+        required init?(coder: NSCoder) { fatalError("not used from a storyboard") }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            // Start over after a rotation.
+            if host.bounds.size != bounds.size {
+                zoomScale = 1
+                host.frame = CGRect(origin: .zero, size: bounds.size)
+                contentSize = bounds.size
+            }
+        }
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { host }
+
+        @objc private func singleTap() { onTap() }
+
+        @objc private func doubleTap(_ tap: UITapGestureRecognizer) {
+            if zoomScale > 1 {
+                setZoomScale(1, animated: true)
+            } else {
+                let at = tap.location(in: host)
+                let size = CGSize(width: bounds.width / 2.5, height: bounds.height / 2.5)
+                zoom(to: CGRect(x: at.x - size.width / 2, y: at.y - size.height / 2,
+                                width: size.width, height: size.height), animated: true)
+            }
+        }
+    }
+
+    let layer: CALayer
+    var onTap: () -> Void = {}
+
+    func makeUIView(context: Context) -> Zoom { Zoom() }
+
+    func updateUIView(_ view: Zoom, context: Context) {
+        view.onTap = onTap
+        if view.host.video !== layer { view.host.video = layer }
     }
 }

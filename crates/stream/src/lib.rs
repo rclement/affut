@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use retina::client::{
-    PlayOptions, Session, SessionGroup, SessionOptions, SetupOptions, TcpTransportOptions,
-    Transport,
+    PlayOptions, ReceiverReportPolicy, Session, SessionGroup, SessionOptions, SetupOptions,
+    TcpTransportOptions, Transport,
 };
 use retina::codec::{CodecItem, FrameFormat, ParametersRef};
 use tokio::sync::oneshot;
@@ -99,7 +99,11 @@ async fn play(
     fn text(e: impl std::fmt::Display) -> String {
         e.to_string()
     }
-    let options = SessionOptions::default().session_group(group);
+    // Without receiver reports the camera (LIVE555) takes the viewer for gone
+    // and resets the connection after 30 s.
+    let options = SessionOptions::default()
+        .session_group(group)
+        .receiver_reports(ReceiverReportPolicy::Always);
     let mut session = timeout(STALL, Session::describe(url, options))
         .await
         .map_err(|_| "the camera did not describe its stream".to_string())?
