@@ -5,7 +5,6 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use birdcam_core::types::Mode;
 use birdcam_core::{Error, Result};
 use tiny_http::{Request, Response};
 
@@ -60,7 +59,6 @@ impl Drop for Transcoder {
 }
 
 fn start(app: &App) -> Result<Transcoder> {
-    app.camera.set_mode(Mode::Video)?;
     let url = checked_stream_url(&app.camera.live_links()?.video)?;
     let child = Command::new(ffmpeg())
         .args(["-loglevel", "error"])

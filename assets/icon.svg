@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f7a6d"/>
+      <stop offset="1" stop-color="#0d3b45"/>
+    </linearGradient>
+    <clipPath id="lens"><circle cx="512" cy="512" r="380"/></clipPath>
+    <clipPath id="body"><path id="shape" d="M300 470C300 330 405 235 535 235c118 0 205 83 215 193l92 38-90 42c-4 150-116 254-266 254-82 0-150-30-196-82L196 718l40-108c46-30 64-78 64-140z"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <!-- lens: the sky seen through the camera -->
+  <circle cx="512" cy="512" r="380" fill="#bfe6e0"/>
+  <g clip-path="url(#lens)">
+    <!-- perch -->
+    <rect x="100" y="770" width="824" height="56" rx="28" fill="#8a5a36"/>
+    <rect x="100" y="826" width="824" height="120" fill="#6e4529"/>
+  </g>
+
+  <!-- legs -->
+  <path d="M455 740v45M565 735v50" stroke="#3b2a20" stroke-width="24" stroke-linecap="round"/>
+
+  <!-- bird -->
+  <g clip-path="url(#body)">
+    <rect width="1024" height="1024" fill="#4d6478"/>
+    <!-- breast -->
+    <path d="M800 505C650 505 540 545 505 640c-25 68-20 130-20 160h380z" fill="#f29a3a"/>
+    <!-- cheek -->
+    <ellipse cx="640" cy="468" rx="120" ry="92" fill="#fdf6e9"/>
+    <!-- cap -->
+    <path d="M385 385C420 270 520 225 620 248c70 18 118 70 135 140-100-38-240-45-370-3z" fill="#22303c"/>
+  </g>
+  <!-- wing -->
+  <path d="M196 718l40-108 90-40 40 120z" fill="#2f4254"/>
+  <path d="M290 570c80-60 205-65 285 0-35 100-135 150-245 120-45-12-65-60-40-120z" fill="#2f4254"/>
+  <path d="M335 610c62-26 128-20 175 14" fill="none" stroke="#fdf6e9" stroke-width="20" stroke-linecap="round"/>
+  <!-- beak -->
+  <path d="M741 422l101 44-99 46c8-30 8-62-2-90z" fill="#f4c542"/>
+  <!-- eye -->
+  <circle cx="652" cy="418" r="42" fill="#14212b"/>
+  <circle cx="667" cy="403" r="14" fill="#fff"/>
+
+  <!-- lens rim and record light -->
+  <circle cx="512" cy="512" r="394" fill="none" stroke="#fdf6e9" stroke-width="30"/>
+  <circle cx="862" cy="162" r="54" fill="#e8503a"/>
+</svg>

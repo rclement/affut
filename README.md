@@ -50,13 +50,28 @@ nix-shell --run 'cargo run -- --trace serve' 2> birdcam.log
 
 | Path | Content |
 |---|---|
-| `crates/core` | Protocol client, no UI. Command ids are in `protocol.rs`. |
+| `crates/core` | The `Camera` trait, the model list and one module per protocol. No UI. |
+| `crates/rpc` | Camera operations as JSON calls, shared by the web and iOS apps. |
+| `crates/stream` | H.264 over RTSP in pure Rust, for devices without ffmpeg. |
+| `crates/ffi` | C interface for mobile apps. |
+| `crates/ble` | WiFi on/off over Bluetooth on Linux (BlueZ). |
 | `crates/cli` | The `birdcam` binary. |
 | `crates/web` | Local web server and static frontend (no build step). |
-| `crates/mock` | Fake camera replaying captured replies. |
-| `crates/ble` | WiFi on/off over Bluetooth (BlueZ). |
+| `crates/mock` | Fake camera speaking the `novatek` protocol. |
 
 `cargo test` runs against the fake camera.
+
+## Adding a camera
+
+`birdcam models` lists what is supported; pick one with `--model`.
+
+- **Same protocol:** add an entry to `MODELS` in `crates/core/src/models.rs`
+  (address, network name and, if it has one, the Bluetooth wake profile). The
+  command ids are in `crates/core/src/protocols/novatek/commands.rs`; if the new
+  camera numbers them differently, they need to become part of the model.
+- **New protocol:** add a module under `crates/core/src/protocols` implementing
+  `Camera`, a `Protocol` variant, and a mock for it. Operations it does not
+  implement answer "not supported".
 
 ## Hardware findings
 

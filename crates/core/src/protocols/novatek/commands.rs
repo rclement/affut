@@ -1,9 +1,7 @@
-//! Everything specific to the wire protocol: command ids, timeouts and risk
-//! level. Hardware findings should only require edits here.
+//! Command ids, timeouts and risk level. Hardware findings should only require
+//! edits here.
 
 use std::time::Duration;
-
-pub const DEFAULT_HOST: &str = "192.168.1.254";
 
 pub mod cmd {
     pub const TAKE_PHOTO: u32 = 1001;
@@ -75,28 +73,4 @@ pub fn timeout(c: u32) -> Duration {
         cmd::TAKE_PHOTO | cmd::RECORD | cmd::SET_MODE => 10,
         _ => 3,
     })
-}
-
-/// Percent-encode a query value or path segment. `:` and `\` are left alone
-/// because device paths are made of them.
-pub fn encode(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    for b in value.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~:\\".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
-
-/// Bluetooth LE, which only switches the camera's WiFi on and off.
-pub mod ble {
-    /// Advertised names start with this.
-    pub const NAME_PREFIX: &str = "GCBT4";
-    /// Characteristic receiving the commands below, as plain text.
-    pub const COMMAND_CHARACTERISTIC: &str = "0000ff11-0000-1000-8000-00805f9b34fb";
-    pub const WIFI_ON: &[u8] = b"open";
-    pub const WIFI_OFF: &[u8] = b"close";
 }

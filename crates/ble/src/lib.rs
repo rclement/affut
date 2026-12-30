@@ -8,7 +8,7 @@ use std::process::{Child, Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use birdcam_core::protocol::ble;
+use birdcam_core::models::{MODELS, Model, WakeProfile};
 use serde_json::Value;
 
 const SERVICE: &str = "org.bluez";
@@ -79,11 +79,21 @@ impl Drop for Scan {
 pub struct Feeder {
     pub address: String,
     pub name: String,
+    /// Id of the matching camera model.
+    pub model: &'static str,
     /// Signal strength in dBm, closer to zero is stronger. Unknown while
     /// something on this computer is connected to it.
     pub rssi: Option<i64>,
     #[serde(skip)]
     path: String,
+}
+
+/// The model advertising under this name, with its wake profile.
+fn recognise(name: &str) -> Option<(&'static Model, &'static WakeProfile)> {
+    MODELS.iter().find_map(|m| {
+        let wake = m.wake.as_ref()?;
+        name.starts_with(wake.name_prefix).then_some((m, wake))
+    })
 }
 
 /// Feeders present now, strongest first. BlueZ remembers devices that are
@@ -96,7 +106,9 @@ fn feeders(objects: &serde_json::Map<String, Value>) -> Vec<Feeder> {
             let name = device["Name"]["data"].as_str()?;
             let rssi = device["RSSI"]["data"].as_i64();
             let present = rssi.is_some() || device["Connected"]["data"] == true;
-            (name.starts_with(ble::NAME_PREFIX) && present).then(|| Feeder {
+            let (model, _) = recognise(name)?;
+            present.then(|| Feeder {
+                model: model.id,
                 address: device["Address"]["data"].as_str().unwrap_or("").to_string(),
                 name: name.to_string(),
                 rssi,
@@ -151,11 +163,12 @@ fn choose(found: Vec<Feeder>, address: Option<&str>) -> io::Result<Feeder> {
 fn find_command_characteristic(
     objects: &serde_json::Map<String, Value>,
     device: &str,
+    wanted: &str,
 ) -> Option<String> {
     let inside = format!("{device}/");
     objects.iter().find_map(|(path, interfaces)| {
         let uuid = interfaces[CHARACTERISTIC]["UUID"]["data"].as_str()?;
-        (path.starts_with(&inside) && uuid == ble::COMMAND_CHARACTERISTIC).then(|| path.clone())
+        (path.starts_with(&inside) && uuid == wanted).then(|| path.clone())
     })
 }
 
@@ -177,13 +190,13 @@ fn wait_for<T>(
 }
 
 /// Connecting to a low-energy device often fails the first time.
-fn connect(device: &str) -> io::Result<String> {
+fn connect(device: &str, wanted: &str) -> io::Result<String> {
     let mut last = fail("could not connect");
     for _ in 0..4 {
         match busctl(&["call", SERVICE, device, DEVICE, "Connect"]) {
             Ok(_) => {
                 let found = wait_for(Duration::from_secs(8), |o| {
-                    find_command_characteristic(o, device)
+                    find_command_characteristic(o, device, wanted)
                 })?;
                 match found {
                     Some(path) => return Ok(path),
@@ -201,17 +214,19 @@ fn connect(device: &str) -> io::Result<String> {
 /// the network takes some seconds more to appear or vanish.
 pub fn set_wifi(on: bool, address: Option<&str>) -> io::Result<()> {
     let _scan = Scan::start()?;
-    let device = choose(listen()?, address)?.path;
-    let result = send(&device, on);
+    let feeder = choose(listen()?, address)?;
+    let (_, wake) = recognise(&feeder.name).ok_or_else(|| fail("unknown camera"))?;
+    let device = feeder.path;
+    let result = send(&device, wake, on);
     // Even after a failure: a connected feeder stops advertising, which would
     // hide it from this and every other client.
     let _ = busctl(&["call", SERVICE, &device, DEVICE, "Disconnect"]);
     result
 }
 
-fn send(device: &str, on: bool) -> io::Result<()> {
-    let characteristic = connect(device)?;
-    let message = if on { ble::WIFI_ON } else { ble::WIFI_OFF };
+fn send(device: &str, wake: &WakeProfile, on: bool) -> io::Result<()> {
+    let characteristic = connect(device, wake.command_characteristic)?;
+    let message = if on { wake.wifi_on } else { wake.wifi_off }.as_bytes();
 
     let length = message.len().to_string();
     let bytes: Vec<String> = message.iter().map(u8::to_string).collect();
@@ -268,10 +283,11 @@ mod tests {
 
     #[test]
     fn characteristic_must_belong_to_the_device() {
-        let uuid = json!({ CHARACTERISTIC: { "UUID": { "data": ble::COMMAND_CHARACTERISTIC } } });
+        let wanted = MODELS[0].wake.as_ref().unwrap().command_characteristic;
+        let uuid = json!({ CHARACTERISTIC: { "UUID": { "data": wanted } } });
         let objects = map(json!({ "/dev_A/s/c": uuid, "/dev_B/s/c": uuid }));
         assert_eq!(
-            find_command_characteristic(&objects, "/dev_B").as_deref(),
+            find_command_characteristic(&objects, "/dev_B", wanted).as_deref(),
             Some("/dev_B/s/c")
         );
     }

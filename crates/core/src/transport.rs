@@ -1,4 +1,5 @@
 //! HTTP GET with one control request in flight at a time, plus a wire log.
+//! Knows nothing about any camera protocol.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -7,8 +8,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 use ureq::Agent;
 
+use crate::camera::{MediaStream, Sink};
 use crate::error::{Error, Result};
-use crate::protocol::{self, cmd};
 
 const LOG_CAPACITY: usize = 200;
 const MAX_REPLY: u64 = 8 * 1024 * 1024;
@@ -24,18 +25,25 @@ pub struct Exchange {
     pub body: String,
 }
 
-use crate::camera::Sink;
+pub(crate) struct Request<'a> {
+    pub url: &'a str,
+    /// What the log shows instead of `url`.
+    pub log_url: &'a str,
+    pub timeout: Duration,
+    /// Try once more after a network error. Only for read-only requests.
+    pub retry: bool,
+}
 
 pub(crate) struct Transport {
-    pub(crate) agent: Agent,
+    agent: Agent,
     gate: Mutex<()>,
     log: Mutex<(u64, VecDeque<Exchange>)>,
     sink: Option<Sink>,
-    timeout: Option<Duration>,
+    redact: fn(&str) -> String,
 }
 
 impl Transport {
-    pub(crate) fn new(timeout: Option<Duration>, sink: Option<Sink>) -> Self {
+    pub(crate) fn new(sink: Option<Sink>, redact: fn(&str) -> String) -> Self {
         let agent = Agent::config_builder()
             // Never send camera traffic through a proxy from the environment.
             .proxy(None)
@@ -49,31 +57,25 @@ impl Transport {
             gate: Mutex::new(()),
             log: Mutex::default(),
             sink,
-            timeout,
+            redact,
         }
     }
 
-    pub(crate) fn get(&self, command: u32, url: &str) -> Result<Vec<u8>> {
+    pub(crate) fn get(&self, request: Request) -> Result<Vec<u8>> {
         let _turn = self.gate.lock().unwrap_or_else(|e| e.into_inner());
-        let attempts = if protocol::is_query(command) { 2 } else { 1 };
-        let mut last = self.once(command, url);
-        for _ in 1..attempts {
-            if !matches!(last, Err(Error::Unreachable(_))) {
-                break;
-            }
-            last = self.once(command, url);
+        match self.once(&request) {
+            Err(Error::Unreachable(_)) if request.retry => self.once(&request),
+            outcome => outcome,
         }
-        last
     }
 
-    fn once(&self, command: u32, url: &str) -> Result<Vec<u8>> {
-        let timeout = self.timeout.unwrap_or_else(|| protocol::timeout(command));
+    fn once(&self, request: &Request) -> Result<Vec<u8>> {
         let start = Instant::now();
         let outcome = self
             .agent
-            .get(url)
+            .get(request.url)
             .config()
-            .timeout_global(Some(timeout))
+            .timeout_global(Some(request.timeout))
             .build()
             .call()
             .and_then(|mut r| {
@@ -85,11 +87,11 @@ impl Transport {
         match outcome {
             Ok((status, body)) => {
                 let text = if body.starts_with(b"<") || body.starts_with(&[0xEF, 0xBB, 0xBF]) {
-                    redact_body(&String::from_utf8_lossy(&body))
+                    (self.redact)(&String::from_utf8_lossy(&body))
                 } else {
                     format!("<{} bytes of binary data>", body.len())
                 };
-                self.record(command, url, Some(status), latency_ms, text);
+                self.record(request.log_url, Some(status), latency_ms, text);
                 if status == 200 {
                     Ok(body)
                 } else {
@@ -97,13 +99,45 @@ impl Transport {
                 }
             }
             Err(e) => {
-                self.record(command, url, None, latency_ms, e.to_string());
+                self.record(request.log_url, None, latency_ms, e.to_string());
                 Err(Error::Unreachable(e.to_string()))
             }
         }
     }
 
-    fn record(&self, command: u32, url: &str, status: Option<u16>, latency_ms: u64, body: String) {
+    /// A streamed download, outside the control queue and the log.
+    pub(crate) fn open(&self, url: &str, range: Option<&str>) -> Result<MediaStream> {
+        let mut request = self
+            .agent
+            .get(url)
+            .config()
+            .timeout_connect(Some(Duration::from_secs(5)))
+            .timeout_recv_response(Some(Duration::from_secs(15)))
+            .timeout_recv_body(Some(Duration::from_secs(3600)))
+            .build();
+        if let Some(range) = range {
+            request = request.header("Range", range);
+        }
+        let response = request
+            .call()
+            .map_err(|e| Error::Unreachable(e.to_string()))?;
+        let header = |name: &str| {
+            response
+                .headers()
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string)
+        };
+        Ok(MediaStream {
+            status: response.status().as_u16(),
+            content_type: header("content-type"),
+            content_length: header("content-length").and_then(|v| v.parse().ok()),
+            content_range: header("content-range"),
+            body: Box::new(response.into_body().into_reader()),
+        })
+    }
+
+    fn record(&self, url: &str, status: Option<u16>, latency_ms: u64, body: String) {
         let mut log = self.log.lock().unwrap_or_else(|e| e.into_inner());
         log.0 += 1;
         let entry = Exchange {
@@ -111,7 +145,7 @@ impl Transport {
             unix_ms: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis() as u64),
-            url: redact_url(command, url),
+            url: url.to_string(),
             http_status: status,
             latency_ms,
             body,
@@ -128,24 +162,5 @@ impl Transport {
     pub(crate) fn history(&self) -> Vec<Exchange> {
         let log = self.log.lock().unwrap_or_else(|e| e.into_inner());
         log.1.iter().cloned().collect()
-    }
-}
-
-fn redact_url(command: u32, url: &str) -> String {
-    match url.split_once("&str=") {
-        Some((head, _)) if command == cmd::SET_WIFI_PASSWORD => format!("{head}&str=***"),
-        _ => url.to_string(),
-    }
-}
-
-fn redact_body(body: &str) -> String {
-    const OPEN: &str = "<PASSPHRASE>";
-    match (body.find(OPEN), body.find("</PASSPHRASE>")) {
-        (Some(a), Some(b)) if a + OPEN.len() <= b => {
-            format!("{}***{}", &body[..a + OPEN.len()], &body[b..])
-        }
-        // A truncated or odd document: drop everything after the tag.
-        (Some(a), _) => format!("{}***", &body[..a + OPEN.len()]),
-        _ => body.to_string(),
     }
 }

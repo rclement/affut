@@ -11,4 +11,6 @@ publish = false
 birdcam-core = { path = "crates/core" }
 birdcam-web = { path = "crates/web" }
 birdcam-mock = { path = "crates/mock" }
+birdcam-stream = { path = "crates/stream" }
+birdcam-rpc = { path = "crates/rpc" }
 birdcam-ble = { path = "crates/ble" }

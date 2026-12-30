@@ -2,20 +2,27 @@ use std::io::Write;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::Command as Process;
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
+use birdcam_core::download::download;
+use birdcam_core::models::{self, MODELS};
+use birdcam_core::protocols::novatek::cmd;
 use birdcam_core::types::{MediaFile, Mode};
-use birdcam_core::{Camera, Confirmed, Options, protocol};
+use birdcam_core::{Camera, Confirmed, Options, start_heartbeat};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 /// Talk to a WiFi bird-feeder / trail camera, locally.
 #[derive(Parser)]
 #[command(version)]
 struct Cli {
-    /// Camera IP or host, optionally with :port
-    #[arg(long, global = true, env = "BIRDCAM_HOST", default_value = protocol::DEFAULT_HOST)]
-    host: String,
+    /// Camera model (see `models`)
+    #[arg(long, global = true, env = "BIRDCAM_MODEL", default_value = models::default_model().id)]
+    model: String,
+    /// Camera IP or host, optionally with :port (default: the model's)
+    #[arg(long, global = true, env = "BIRDCAM_HOST")]
+    host: Option<String>,
     /// Timeout in seconds for every request (default: per command)
     #[arg(long, global = true)]
     timeout: Option<u64>,
@@ -31,6 +38,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// List the supported camera models
+    Models,
     /// List the cameras heard over Bluetooth
     Scan,
     /// Turn a camera's WiFi on, over Bluetooth
@@ -171,6 +180,11 @@ enum FilesCommand {
 enum LiveCommand {
     /// Print the stream URL
     Url,
+    /// Receive for a few seconds with the built-in client and count frames
+    Stats {
+        #[arg(long, default_value_t = 5)]
+        seconds: u64,
+    },
     /// Open the stream in ffplay
     Play,
     /// Save one frame as an image (needs ffmpeg, no card required)
@@ -193,8 +207,8 @@ enum OnOff {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let trace = cli.trace;
-    let camera = Camera::with_options(
-        cli.host.clone(),
+    let camera = models::find(&cli.model)?.connect(
+        cli.host.as_deref(),
         Options {
             timeout: cli.timeout.map(Duration::from_secs),
             on_exchange: trace.then(|| {
@@ -212,9 +226,14 @@ fn main() -> Result<()> {
     run(cli, camera)
 }
 
-fn run(cli: Cli, camera: Camera) -> Result<()> {
+fn run(cli: Cli, camera: Arc<dyn Camera>) -> Result<()> {
     let json = cli.json;
     match cli.command {
+        Command::Models => {
+            for m in MODELS {
+                println!("{:<10} {}  ({})", m.id, m.name, m.default_host);
+            }
+        }
         Command::Scan => {
             let found = birdcam_ble::scan()?;
             if json {
@@ -309,18 +328,19 @@ fn run(cli: Cli, camera: Camera) -> Result<()> {
             camera.sync_clock()?;
             println!("ok");
         }
-        Command::Files(command) => files(&camera, command, json)?,
+        Command::Files(command) => files(camera.as_ref(), command, json)?,
         Command::Live(command) => live(&camera, command)?,
         Command::Watch { interval } => {
-            let _heartbeat = camera.start_heartbeat(Duration::from_secs(interval.max(1)), |up| {
-                let now = chrono_like_now();
-                println!("{now} camera {}", if up { "connected" } else { "lost" });
-            });
+            let _heartbeat =
+                start_heartbeat(camera.clone(), Duration::from_secs(interval.max(1)), |up| {
+                    let now = chrono_like_now();
+                    println!("{now} camera {}", if up { "connected" } else { "lost" });
+                });
             loop {
                 std::thread::park();
             }
         }
-        Command::Probe { dir } => probe(&camera, &dir)?,
+        Command::Probe { dir } => probe(camera.as_ref(), &dir)?,
         Command::Raw {
             cmd,
             par,
@@ -395,7 +415,7 @@ fn chrono_like_now() -> String {
     )
 }
 
-fn find(camera: &Camera, name: &str) -> Result<MediaFile> {
+fn find(camera: &dyn Camera, name: &str) -> Result<MediaFile> {
     camera
         .files()?
         .into_iter()
@@ -403,7 +423,7 @@ fn find(camera: &Camera, name: &str) -> Result<MediaFile> {
         .with_context(|| format!("no file named {name:?} on the camera"))
 }
 
-fn files(camera: &Camera, command: FilesCommand, json: bool) -> Result<()> {
+fn files(camera: &dyn Camera, command: FilesCommand, json: bool) -> Result<()> {
     match command {
         FilesCommand::List => {
             let files = camera.files()?;
@@ -441,7 +461,7 @@ fn files(camera: &Camera, command: FilesCommand, json: bool) -> Result<()> {
                 bail!("nothing to download");
             }
             for file in wanted {
-                let path = camera.download(file, &dir, |done| {
+                let path = download(camera, file, &dir, |done| {
                     let total = file.size.unwrap_or(0).max(1);
                     eprint!("\r{}  {}%", file.name, done * 100 / total);
                 })?;
@@ -464,14 +484,13 @@ fn files(camera: &Camera, command: FilesCommand, json: bool) -> Result<()> {
     Ok(())
 }
 
-fn live(camera: &Camera, command: LiveCommand) -> Result<()> {
-    // The stream is served in video mode.
-    camera.set_mode(Mode::Video)?;
+fn live(camera: &Arc<dyn Camera>, command: LiveCommand) -> Result<()> {
     let url = camera.live_links()?.video;
     match command {
         LiveCommand::Url => println!("{url}"),
+        LiveCommand::Stats { seconds } => stats(&url, seconds)?,
         LiveCommand::Play => {
-            let _heartbeat = camera.start_heartbeat(Duration::from_secs(3), |_| {});
+            let _heartbeat = start_heartbeat(camera.clone(), Duration::from_secs(3), |_| {});
             tool(Process::new("ffplay").args([
                 "-loglevel",
                 "warning",
@@ -497,6 +516,51 @@ fn live(camera: &Camera, command: LiveCommand) -> Result<()> {
     Ok(())
 }
 
+fn stats(url: &str, seconds: u64) -> Result<()> {
+    use birdcam_stream::{Event, LiveStream};
+    let (send, receive) = std::sync::mpsc::channel();
+    let stream = LiveStream::start(url, move |event| {
+        let _ = send.send(match event {
+            Event::Format { width, height, .. } => Ok((Some((width, height)), 0, false, 0)),
+            Event::Frame {
+                data,
+                keyframe,
+                timestamp,
+            } => Ok((None, data.len(), keyframe, timestamp)),
+            Event::Failed(reason) => Err(reason),
+        });
+    })
+    .map_err(anyhow::Error::msg)?;
+    let deadline = std::time::Instant::now() + Duration::from_secs(seconds);
+    let (mut frames, mut keyframes, mut bytes) = (0, 0, 0);
+    let (mut last, mut backwards) = (0, 0);
+    while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
+        let Ok(event) = receive.recv_timeout(left) else {
+            break;
+        };
+        match event.map_err(anyhow::Error::msg)? {
+            (Some((width, height)), ..) => println!("format   {width}x{height}"),
+            (None, size, key, at) => {
+                backwards += usize::from(at < last);
+                last = at;
+                frames += 1;
+                keyframes += usize::from(key);
+                bytes += size;
+            }
+        }
+    }
+    drop(stream);
+    println!(
+        "frames   {frames} ({keyframes} key) in {seconds} s, {} kB",
+        bytes / 1000
+    );
+    println!(
+        "stream   {:.1} s of video, {backwards} frames out of order",
+        last as f64 / 90000.0
+    );
+    Ok(())
+}
+
 fn tool(command: &mut Process) -> Result<()> {
     let name = command.get_program().to_string_lossy().into_owned();
     let status = command
@@ -508,8 +572,7 @@ fn tool(command: &mut Process) -> Result<()> {
     Ok(())
 }
 
-fn probe(camera: &Camera, dir: &std::path::Path) -> Result<()> {
-    use protocol::cmd;
+fn probe(camera: &dyn Camera, dir: &std::path::Path) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     let commands = [
         cmd::FIRMWARE_VERSION,

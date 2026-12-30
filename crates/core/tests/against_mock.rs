@@ -1,11 +1,13 @@
 use std::time::Duration;
 
-use birdcam_core::{Camera, Confirmed, Error, Options, device_path_to_url_path};
+use birdcam_core::download::download;
+use birdcam_core::protocols::novatek::{Novatek, device_path_to_url_path};
+use birdcam_core::{Camera, Confirmed, Error, Options};
 use birdcam_mock::{Mock, MockOptions, media_bytes};
 
-fn start(options: MockOptions) -> (Mock, Camera) {
+fn start(options: MockOptions) -> (Mock, Novatek) {
     let mock = Mock::start("127.0.0.1:0", options).unwrap();
-    let camera = Camera::new(mock.host());
+    let camera = Novatek::new(mock.host());
     (mock, camera)
 }
 
@@ -77,7 +79,7 @@ fn rejected_status_is_an_error() {
 #[test]
 fn password_never_appears_in_the_history() {
     let (_mock, camera) = start(MockOptions::default());
-    camera.ssid().unwrap();
+    camera.info().unwrap();
     camera
         .set_wifi_password("hunter2hunter2", Confirmed)
         .unwrap();
@@ -111,7 +113,7 @@ fn files_download_and_delete() {
     assert!(files[1].is_video());
 
     let dir = scratch("download");
-    let path = camera.download(&files[0], &dir, |_| {}).unwrap();
+    let path = download(&camera, &files[0], &dir, |_| {}).unwrap();
     assert_eq!(std::fs::read(path).unwrap(), media_bytes());
     assert!(camera.thumbnail(&files[0].path).unwrap().len() > 8);
 
@@ -135,11 +137,10 @@ fn download_resumes_with_and_without_range_support() {
         )
         .unwrap();
         let mut first = None;
-        let path = camera
-            .download(&file, &dir, |n| {
-                first.get_or_insert(n);
-            })
-            .unwrap();
+        let path = download(&camera, &file, &dir, |n| {
+            first.get_or_insert(n);
+        })
+        .unwrap();
         // With ranges, the first progress report is past the existing bytes.
         if !no_range {
             assert!(first.unwrap() > 1000);
@@ -154,7 +155,7 @@ fn hostile_names_and_paths_are_refused() {
     let (_mock, camera) = start(MockOptions::default());
     let mut file = camera.files().unwrap().remove(0);
     file.name = "../escape".into();
-    assert!(camera.download(&file, &scratch("escape"), |_| {}).is_err());
+    assert!(download(&camera, &file, &scratch("escape"), |_| {}).is_err());
     assert!(device_path_to_url_path("A:\\..\\x").is_err());
     assert_eq!(
         device_path_to_url_path("A:\\x?custom=1&cmd=3011").unwrap(),
@@ -165,7 +166,7 @@ fn hostile_names_and_paths_are_refused() {
 #[test]
 fn unreachable_camera() {
     let (_mock, _) = start(MockOptions::default());
-    let camera = Camera::with_options(
+    let camera = Novatek::with_options(
         "127.0.0.1:1",
         Options {
             timeout: Some(Duration::from_millis(500)),

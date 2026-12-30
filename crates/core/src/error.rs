@@ -10,6 +10,8 @@ pub enum Error {
     Unparsed { cmd: u32, reason: String },
     #[error("{0}")]
     Invalid(String),
+    #[error("this camera does not support {0}")]
+    Unsupported(&'static str),
     #[error("command {0} is blocked: {1}")]
     Blocked(u32, &'static str),
     #[error(transparent)]

@@ -1,8 +1,7 @@
 use std::io::Read;
 use std::sync::atomic::Ordering;
 
-use birdcam_core::types::Mode;
-use birdcam_core::{Confirmed, Error, Result};
+use birdcam_core::{Error, Result};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -11,50 +10,9 @@ use tiny_http::{Method, Request, Response, StatusCode};
 use crate::{App, header, header_value, live};
 
 #[derive(Deserialize)]
-struct SettingBody {
-    key: String,
-    value: String,
-}
-
-#[derive(Deserialize)]
-struct ModeBody {
-    mode: Mode,
-}
-
-#[derive(Deserialize)]
-struct RecordBody {
-    on: bool,
-}
-
-#[derive(Deserialize)]
 struct WifiBody {
     on: bool,
     address: String,
-}
-
-#[derive(Deserialize)]
-struct DeleteBody {
-    path: String,
-    #[serde(default)]
-    confirm: bool,
-}
-
-#[derive(Deserialize)]
-struct RawBody {
-    cmd: u32,
-    par: Option<i64>,
-    str: Option<String>,
-    #[serde(default)]
-    confirm: bool,
-}
-
-#[derive(Deserialize)]
-struct MaintenanceBody {
-    action: String,
-    #[serde(default)]
-    value: String,
-    #[serde(default)]
-    confirm: bool,
 }
 
 pub(crate) fn handle(
@@ -88,6 +46,7 @@ fn status_of(e: &Error) -> u16 {
     match e {
         Error::Invalid(_) => 400,
         Error::Blocked(..) => 403,
+        Error::Unsupported(_) => 501,
         Error::Rejected { .. } => 422,
         _ => 502,
     }
@@ -102,92 +61,52 @@ fn body<T: DeserializeOwned>(request: &mut Request) -> Result<T> {
     serde_json::from_str(&text).map_err(|e| Error::Invalid(format!("bad request body: {e}")))
 }
 
-fn confirmed(confirm: bool) -> Result<Confirmed> {
-    if confirm {
-        Ok(Confirmed)
-    } else {
-        Err(Error::Invalid("this operation needs confirmation".into()))
-    }
+/// URL paths are kept from the first version of the frontend.
+fn method_of(get: bool, path: &str) -> Option<&'static str> {
+    Some(match (get, path) {
+        (true, "/api/settings") => "settings",
+        (true, "/api/files") => "files",
+        (true, "/api/log") => "history",
+        (false, "/api/settings") => "set_setting",
+        (false, "/api/mode") => "set_mode",
+        (false, "/api/photo") => "take_photo",
+        (false, "/api/record") => "record",
+        (false, "/api/time-sync") => "sync_clock",
+        (false, "/api/files/delete") => "delete_file",
+        (false, "/api/raw") => "raw",
+        (false, "/api/maintenance") => "maintenance",
+        _ => return None,
+    })
 }
 
 fn route(app: &App, request: &mut Request, path: &str, get: bool) -> Result<Option<Value>> {
-    let camera = &app.camera;
-    let ok = json!({ "ok": true });
+    let camera = app.camera.as_ref();
+    if let Some(method) = method_of(get, path) {
+        let params = if get { Value::Null } else { body(request)? };
+        return birdcam_rpc::call(camera, method, params);
+    }
     let value = match (get, path) {
-        (true, "/api/status") => {
-            let connected = app.connected.load(Ordering::Relaxed);
-            match camera.info() {
-                Ok(info) => json!({ "connected": true, "host": camera.host(), "info": info }),
-                Err(e) => json!({
-                    "connected": connected,
-                    "host": camera.host(),
-                    "error": e.to_string(),
-                }),
-            }
-        }
-        (true, "/api/settings") => json!(camera.settings()?),
-        (true, "/api/files") => json!(camera.files()?),
+        (true, "/api/status") => match camera.info() {
+            Ok(info) => json!({ "connected": true, "host": camera.host(), "info": info }),
+            Err(e) => json!({
+                "connected": app.connected.load(Ordering::Relaxed),
+                "host": camera.host(),
+                "error": e.to_string(),
+            }),
+        },
         (true, "/api/live") => {
             let links = camera.live_links()?;
             json!({ "video": links.video, "photo": links.photo, "ffmpeg": live::has_ffmpeg() })
         }
         (true, "/api/cameras") => json!(birdcam_ble::scan()?),
-        (true, "/api/log") => json!(camera.history()),
-        (false, "/api/settings") => {
-            let b: SettingBody = body(request)?;
-            camera.set_setting(&b.key, &b.value)?;
-            ok
-        }
         (false, "/api/wifi") => {
             let b: WifiBody = body(request)?;
             birdcam_ble::set_wifi(b.on, Some(&b.address))?;
-            ok
-        }
-        (false, "/api/mode") => {
-            let b: ModeBody = body(request)?;
-            camera.set_mode(b.mode)?;
-            ok
-        }
-        (false, "/api/photo") => {
-            camera.take_photo()?;
-            ok
-        }
-        (false, "/api/record") => {
-            let b: RecordBody = body(request)?;
-            camera.record(b.on)?;
-            ok
-        }
-        (false, "/api/time-sync") => {
-            camera.sync_clock()?;
-            ok
+            json!({ "ok": true })
         }
         (false, "/api/live/stop") => {
             app.stream.fetch_add(1, Ordering::SeqCst);
-            ok
-        }
-        (false, "/api/files/delete") => {
-            let b: DeleteBody = body(request)?;
-            camera.delete_file(&b.path, confirmed(b.confirm)?)?;
-            ok
-        }
-        (false, "/api/raw") => {
-            let b: RawBody = body(request)?;
-            let text = b.str.as_deref().filter(|s| !s.is_empty());
-            let reply = camera.raw(b.cmd, b.par, text, b.confirm.then_some(Confirmed))?;
-            json!({ "reply": reply })
-        }
-        (false, "/api/maintenance") => {
-            let b: MaintenanceBody = body(request)?;
-            let yes = confirmed(b.confirm)?;
-            match b.action.as_str() {
-                "format" => camera.format_card(yes)?,
-                "reset" => camera.factory_reset(yes)?,
-                "wifi-name" => camera.set_wifi_name(&b.value, yes)?,
-                "wifi-password" => camera.set_wifi_password(&b.value, yes)?,
-                "wifi-restart" => camera.restart_wifi(yes)?,
-                other => return Err(Error::Invalid(format!("unknown action {other:?}"))),
-            }
-            ok
+            json!({ "ok": true })
         }
         _ => return Ok(None),
     };

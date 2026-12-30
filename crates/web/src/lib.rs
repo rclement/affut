@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
-use birdcam_core::Camera;
+use birdcam_core::{Camera, start_heartbeat};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 pub use live::{checked_stream_url, ffmpeg};
@@ -20,14 +20,18 @@ pub use live::{checked_stream_url, ffmpeg};
 const HEARTBEAT: Duration = Duration::from_secs(3);
 
 pub(crate) struct App {
-    pub(crate) camera: Camera,
+    pub(crate) camera: Arc<dyn Camera>,
     pub(crate) connected: AtomicBool,
     /// Bumped to end the running live stream.
     pub(crate) stream: AtomicU64,
     assets: Option<PathBuf>,
 }
 
-pub fn serve(camera: Camera, listen: SocketAddr, assets: Option<PathBuf>) -> std::io::Result<()> {
+pub fn serve(
+    camera: Arc<dyn Camera>,
+    listen: SocketAddr,
+    assets: Option<PathBuf>,
+) -> std::io::Result<()> {
     if !listen.ip().is_loopback() {
         return Err(std::io::Error::other(
             "the web app has no login; listen on a loopback address",
@@ -41,7 +45,7 @@ pub fn serve(camera: Camera, listen: SocketAddr, assets: Option<PathBuf>) -> std
         assets,
     });
     let state = app.clone();
-    let _heartbeat = app.camera.start_heartbeat(HEARTBEAT, move |up| {
+    let _heartbeat = start_heartbeat(app.camera.clone(), HEARTBEAT, move |up| {
         state.connected.store(up, Ordering::Relaxed);
         eprintln!("camera {}", if up { "connected" } else { "unreachable" });
     });
@@ -115,7 +119,18 @@ fn asset(app: &App, request: Request, path: &str) -> std::io::Result<()> {
             "text/css; charset=utf-8",
             include_str!("../static/style.css"),
         ),
+        "/favicon.svg" => (
+            "favicon.svg",
+            "image/svg+xml",
+            include_str!("../static/favicon.svg"),
+        ),
         _ => return request.respond(Response::empty(404)),
+    };
+    // The favicon carries its own style sheet, for light and dark.
+    let policy = if content_type == "image/svg+xml" {
+        "default-src 'self'; style-src 'unsafe-inline'"
+    } else {
+        "default-src 'self'"
     };
     let body = match &app.assets {
         Some(dir) => std::fs::read_to_string(dir.join(file))?,
@@ -124,7 +139,7 @@ fn asset(app: &App, request: Request, path: &str) -> std::io::Result<()> {
     request.respond(
         Response::from_string(body)
             .with_header(header("Content-Type", content_type))
-            .with_header(header("Content-Security-Policy", "default-src 'self'"))
+            .with_header(header("Content-Security-Policy", policy))
             .with_header(header("Cache-Control", "no-store")),
     )
 }
