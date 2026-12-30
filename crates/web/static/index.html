@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Birdcam</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Birdcam</h1>
+    <span id="link" class="badge">connecting…</span>
+    <dl id="info"></dl>
+  </header>
+  <p id="message" role="status"></p>
+  <main>
+    <section class="wide">
+      <h2>Camera WiFi <button id="scan">Find cameras</button></h2>
+      <ul id="cameras"></ul>
+      <p class="hint">Over Bluetooth. After waking a camera, join its <code>CAM_…</code> network. With several cameras, the strongest signal is usually the nearest.</p>
+    </section>
+
+    <section class="wide">
+      <h2>Live view</h2>
+      <div class="screen"><img id="video" alt="" hidden><span id="video-off">stopped</span></div>
+      <div class="row">
+        <button id="live-start">Start</button>
+        <button id="live-stop">Stop</button>
+        <button id="live-save">Save frame</button>
+      </div>
+      <p class="hint">RTSP: <code id="rtsp">–</code></p>
+    </section>
+
+    <section>
+      <h2>Controls</h2>
+      <div class="row">Mode
+        <button data-mode="photo">Photo</button>
+        <button data-mode="video">Video</button>
+        <button data-mode="playback">Playback</button>
+      </div>
+      <div class="row">
+        <button id="photo">Take photo</button>
+        <button id="record-start">Record</button>
+        <button id="record-stop">Stop recording</button>
+      </div>
+      <div class="row"><button id="sync">Set camera clock</button></div>
+      <p class="hint">Photo and recording need a card.</p>
+    </section>
+
+    <section>
+      <h2>Settings <button id="settings-reload">Reload</button></h2>
+      <div id="settings"></div>
+    </section>
+
+    <section class="wide">
+      <h2>Files <button id="files-reload">Reload</button></h2>
+      <table><tbody id="files"></tbody></table>
+    </section>
+
+    <section class="wide">
+      <details>
+        <summary>Protocol console</summary>
+        <form id="raw" class="row">
+          <label>cmd <input name="cmd" type="number" required></label>
+          <label>par <input name="par" type="number"></label>
+          <label>str <input name="str"></label>
+          <label><input name="confirm" type="checkbox"> allow destructive</label>
+          <button>Send</button>
+        </form>
+        <pre id="reply"></pre>
+        <div class="row">
+          <button id="log-reload">Refresh wire log</button>
+          <label><input id="log-heartbeat" type="checkbox"> include heartbeats</label>
+        </div>
+        <pre id="log"></pre>
+      </details>
+    </section>
+
+    <section class="wide danger">
+      <details>
+        <summary>Maintenance (destructive)</summary>
+        <div class="row">
+          <button data-action="format">Format card</button>
+          <button data-action="reset">Factory reset</button>
+          <button data-action="wifi-restart">Restart WiFi</button>
+        </div>
+        <form data-action="wifi-name" class="row">
+          <input name="value" placeholder="New WiFi name" maxlength="32" required>
+          <button>Rename network</button>
+        </form>
+        <form data-action="wifi-password" class="row">
+          <input name="value" type="password" placeholder="New WiFi password" minlength="8" maxlength="63" required>
+          <button>Change password</button>
+        </form>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

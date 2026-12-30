@@ -1,0 +1,5 @@
+/target
+/downloads
+# Raw captures contain the WiFi password.
+/probe
+*.log

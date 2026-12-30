@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- SYNTHETIC: replace with a capture from a camera with a card inserted. -->
+<LIST>
+<ALLFile><File>
+<NAME>2026_1230_101500_001.JPG</NAME>
+<FPATH>A:\DCIM\Photo\2026_1230_101500_001.JPG</FPATH>
+<SIZE>200000</SIZE>
+<TIMECODE>0</TIMECODE>
+<TIME>2026/12/30 10:15:00</TIME>
+<ATTR>32</ATTR>
+</File></ALLFile>
+<ALLFile><File>
+<NAME>2026_1230_101600_002.MP4</NAME>
+<FPATH>A:\DCIM\Movie\2026_1230_101600_002.MP4</FPATH>
+<SIZE>200000</SIZE>
+<TIMECODE>0</TIMECODE>
+<TIME>2026/12/30 10:16:00</TIME>
+<ATTR>32</ATTR>
+</File></ALLFile>
+</LIST>
