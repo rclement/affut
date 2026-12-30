@@ -34,7 +34,10 @@ struct Battery: View {
                 Capsule().fill(Color.white.opacity(0.6)).frame(width: 2, height: 5)
             }
             if level == "charging" { Image(systemName: "bolt.fill").font(.caption2) }
-            Text(level.capitalized).font(.footnote)
+            // Words only when it needs your attention.
+            if level == "low" || level == "empty" {
+                Text(level.capitalized).font(.footnote).foregroundColor(colour).fixedSize()
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Camera battery \(level)")
