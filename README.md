@@ -58,6 +58,7 @@ nix-shell --run 'cargo run -- --trace serve' 2> birdcam.log
 | `crates/cli` | The `birdcam` binary. |
 | `crates/web` | Local web server and static frontend (no build step). |
 | `crates/mock` | Fake camera speaking the `novatek` protocol. |
+| `ios` | SwiftUI app using `crates/ffi`. |
 
 `cargo test` runs against the fake camera.
 
@@ -72,6 +73,22 @@ nix-shell --run 'cargo run -- --trace serve' 2> birdcam.log
 - **New protocol:** add a module under `crates/core/src/protocols` implementing
   `Camera`, a `Protocol` variant, and a mock for it. Operations it does not
   implement answer "not supported".
+
+## iOS app
+
+Built from Linux with the Swift and xtool shell of `../test-ios-linux` (set
+`XTOOL_FLAKE` if it lives elsewhere), after its one-time SDK setup:
+
+```sh
+./ios/build.sh            # build
+./ios/build.sh install    # sign and install on a plugged-in iPhone
+```
+
+Wake the camera in the app, join its WiFi in iOS Settings, then return to the
+app and allow local network access.
+
+The Live tab saves photos and videos of the live picture to Photos, so no card is
+needed. They have the stream's size (848x480).
 
 ## Hardware findings
 
@@ -99,3 +116,14 @@ Never run against the camera: format, factory reset, WiFi rename, password
 change, WiFi restart.
 
 Also unknown: the battery scale, playback mode, idle sleep behaviour.
+
+## Icon
+
+The source is [assets/icon.svg](assets/icon.svg). The web favicon
+(`crates/web/static/favicon.svg`) is the same drawing cropped to the lens, with
+light and dark colours that follow the system (the iOS icon has one look), kept
+as a separate file. After changing the source, render the iOS icon again:
+
+```sh
+nix-shell -p librsvg --run 'rsvg-convert -w 1024 -h 1024 assets/icon.svg -o ios/Birdcam/Resources/AppIcon.png'
+```

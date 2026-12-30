@@ -3,3 +3,4 @@
 # Raw captures contain the WiFi password.
 /probe
 *.log
+/ios/toolchain/result

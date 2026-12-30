@@ -1,0 +1,5 @@
+lib/
+.build/
+xtool/
+.swiftpm/
+.bsp/
