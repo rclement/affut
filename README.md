@@ -93,7 +93,12 @@ in the app when you are done.
 
 The shutter and video buttons save the live picture to Photos, so no card is
 needed. They have the stream's size (848x480). Pinch or double tap to zoom; turn
-the phone for full screen.
+the phone for full screen. Captures carry the date and camera model, and the
+location if you switch on "Add location" in Settings (off by default).
+
+Settings also lists what the camera lets you change. "Administration" renames
+its network, changes the password, restarts its WiFi, erases the card or resets
+it; each asks for confirmation first.
 
 ## Hardware findings
 

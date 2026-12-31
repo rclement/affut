@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsScreen: View {
     @EnvironmentObject var state: AppState
     @ObservedObject var waker: Waker
+    @ObservedObject private var tagger = Tagger.shared
     @State private var settings: [Setting] = []
 
     var body: some View {
@@ -17,12 +18,28 @@ struct SettingsScreen: View {
             Button("Set camera clock to this phone's time") {
                 state.run { try await $0.send("sync_clock") }
             }
+            capturesSection
             cameraSection
+            Section {
+                NavigationLink("Administration") { Administration() }
+            }
             bluetoothSection
         }
         .navigationTitle("Settings")
         .onAppear(perform: load)
         .onChange(of: state.connected) { if $0 { load() } }
+    }
+
+    private var capturesSection: some View {
+        Section(header: Text("Captures"), footer: Text(locationFooter)) {
+            Toggle("Add location", isOn: Binding(get: { tagger.enabled }, set: { tagger.enable($0) }))
+        }
+    }
+
+    private var locationFooter: String {
+        tagger.denied
+            ? "Allow location for Birdcam in iOS Settings."
+            : "Saved in your photos and videos. Anyone you share them with can see where they were taken."
     }
 
     private var cameraSection: some View {

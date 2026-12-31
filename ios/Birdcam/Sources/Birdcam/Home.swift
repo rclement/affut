@@ -28,6 +28,7 @@ struct HomeScreen: View {
     /// does not end a stream that still plays.
     private var watching: Bool { state.connected || player.sink != nil || player.reconnecting }
     private var hasCard: Bool { state.info != nil && state.info?.cardState != 0 }
+    private var cameraName: String { state.model?.name ?? "" }
 
     var body: some View {
         GeometryReader { space in
@@ -141,6 +142,7 @@ struct HomeScreen: View {
               !player.reconnecting,
               let camera = state.camera else { return }
         player.start(camera)
+        Tagger.shared.refresh()
     }
 
     private func disconnect() {
@@ -291,7 +293,7 @@ struct HomeScreen: View {
     private var controls: some View {
         VStack(spacing: 4) {
             Button {
-                if player.recordingSince == nil { player.startRecording() } else { player.stopRecording() }
+                if player.recordingSince == nil { player.startRecording(camera: cameraName) } else { player.stopRecording() }
             } label: {
                 Image(systemName: player.recordingSince == nil ? "video.circle.fill" : "stop.circle.fill")
                     .font(.system(size: 46))
@@ -305,7 +307,7 @@ struct HomeScreen: View {
         }
         .disabled(player.sink == nil)
 
-        Button { player.savePhoto() } label: {
+        Button { player.savePhoto(camera: cameraName) } label: {
             ZStack {
                 Circle().stroke(Color.white, lineWidth: 4).frame(width: 74, height: 74)
                 Circle().fill(Color.white).frame(width: 60, height: 60)

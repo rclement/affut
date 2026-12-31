@@ -93,11 +93,11 @@ final class VideoSink: @unchecked Sendable {
         recorder?.append(sample, keyframe: keyframe)
     }
 
-    func startRecording() throws {
+    func startRecording(_ info: CaptureInfo) throws {
         lock.lock()
         defer { lock.unlock() }
         guard let format else { throw CameraError(message: "Wait for the picture to appear.") }
-        if recorder == nil { recorder = try Recorder(format: format) }
+        if recorder == nil { recorder = try Recorder(format: format, info: info) }
     }
 
     /// The recording in progress, which gets no more frames.
@@ -210,17 +210,23 @@ final class LivePlayer: ObservableObject {
         }
     }
 
-    func savePhoto() {
+    func savePhoto(camera: String) {
         guard let sink else { return }
         // So that the same outcome twice is still announced.
         saved = ""
         Task {
-            guard let image = sink.snapshot() else {
+            let info = CaptureInfo(camera: camera)
+            guard let image = sink.snapshot(), let data = info.jpeg(image) else {
                 saved = "No picture yet."
                 return
             }
             do {
-                try await saveToPhotos { PHAssetChangeRequest.creationRequestForAsset(from: image) }
+                try await saveToPhotos {
+                    let request = PHAssetCreationRequest.forAsset()
+                    request.addResource(with: .photo, data: data, options: nil)
+                    request.creationDate = info.date
+                    request.location = info.location
+                }
                 saved = "Photo saved to Photos."
             } catch {
                 saved = error.localizedDescription
@@ -228,9 +234,9 @@ final class LivePlayer: ObservableObject {
         }
     }
 
-    func startRecording() {
+    func startRecording(camera: String) {
         do {
-            try sink?.startRecording()
+            try sink?.startRecording(CaptureInfo(camera: camera))
             recordingSince = Date()
             saved = ""
         } catch {
@@ -252,7 +258,11 @@ final class LivePlayer: ObservableObject {
                     return
                 }
                 do {
-                    try await saveToPhotos { PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url) }
+                    try await saveToPhotos {
+                        let request = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+                        request?.creationDate = recorder.info.date
+                        request?.location = recorder.info.location
+                    }
                     self.saved = "Video saved to Photos."
                     try? FileManager.default.removeItem(at: url)
                 } catch {

@@ -6,6 +6,8 @@
     <string>Birdcam</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>Finds your camera and turns its Wi-Fi on.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Records where your pictures and videos were taken, if you ask for it.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Talks to the camera over its Wi-Fi network.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>

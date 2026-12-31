@@ -4,17 +4,22 @@ import Photos
 import UIKit
 import VideoToolbox
 
-/// Writes the camera's compressed frames into an MP4 as they are, so recording
+/// Writes the camera's compressed frames into a movie as they are, so recording
 /// costs no quality and little battery. Not thread-safe: the owner locks.
 final class Recorder {
     let url = FileManager.default.temporaryDirectory
-        .appendingPathComponent("birdcam-\(UUID().uuidString).mp4")
+        .appendingPathComponent("birdcam-\(UUID().uuidString).mov")
     private let writer: AVAssetWriter
     private let input: AVAssetWriterInput
     private var started = false
 
-    init(format: CMVideoFormatDescription) throws {
-        writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+    /// When and where it was made.
+    let info: CaptureInfo
+
+    init(format: CMVideoFormatDescription, info: CaptureInfo) throws {
+        self.info = info
+        writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        writer.metadata = info.movie
         input = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: format)
         input.expectsMediaDataInRealTime = true
         writer.add(input)
