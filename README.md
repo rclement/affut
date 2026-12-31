@@ -100,32 +100,10 @@ Settings also lists what the camera lets you change. "Administration" renames
 its network, changes the password, restarts its WiFi, erases the card or resets
 it; each asks for confirmation first.
 
-## Hardware findings
+## Camera protocols
 
-These override `SPEC.md` where they differ.
-
-| Topic | Observed |
-|---|---|
-| Bluetooth | Advertises as `GCBT41`. Writing `open` / `close` to characteristic `ff11` switches the WiFi. No pairing. The network appears after about 15 s and vanishes about 35 s after `close`. |
-| Ports | 80, 443, 554 |
-| Settings | `3031` gives choices only; current values are the pairs in `3014`. Choice order is not value order. |
-| WiFi info | `8200` returns the password in clear text. |
-| Modes | `3001` `par=1` works. `par=0` answers status `-36`. |
-| Live view | `rtsp://192.168.1.254/xxx.mov`, H.264, 848x480, 30 fps, no audio track. |
-| Photo stream | `2019` advertises `http://192.168.1.254:8192`; the port stayed closed. |
-| Without a card | Photo answers `-11`, record `-26`, file list is empty. |
-| Resolution list | `3030` answers `-256` (unsupported). |
-
-## Not verified yet
-
-Needs a card in the camera: photo, recording, file list format, thumbnails,
-download (and `Range`), delete, card sizes and states. The file list in the fake
-camera is made up.
-
-Never run against the camera: format, factory reset, WiFi rename, password
-change, WiFi restart.
-
-Also unknown: the battery scale, playback mode, idle sleep behaviour.
+What each supported camera speaks, and what has been verified on it, is in
+[protocols/](protocols/README.md).
 
 ## Icon
 
