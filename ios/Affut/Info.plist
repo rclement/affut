@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDisplayName</key>
-    <string>Birdcam</string>
+    <string>Affût</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>Finds your camera and turns its Wi-Fi on.</string>
     <key>NSLocationWhenInUseUsageDescription</key>

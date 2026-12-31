@@ -5,23 +5,23 @@ use std::process::Command as Process;
 use std::sync::Arc;
 use std::time::Duration;
 
+use affut_core::download::download;
+use affut_core::models::{self, MODELS};
+use affut_core::protocols::novatek::cmd;
+use affut_core::types::{MediaFile, Mode};
+use affut_core::{Camera, Confirmed, Options, start_heartbeat};
 use anyhow::{Context, Result, bail};
-use birdcam_core::download::download;
-use birdcam_core::models::{self, MODELS};
-use birdcam_core::protocols::novatek::cmd;
-use birdcam_core::types::{MediaFile, Mode};
-use birdcam_core::{Camera, Confirmed, Options, start_heartbeat};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
-/// Talk to a WiFi bird-feeder / trail camera, locally.
+/// Talk to a WiFi trail camera, locally.
 #[derive(Parser)]
 #[command(version)]
 struct Cli {
     /// Camera model (see `models`)
-    #[arg(long, global = true, env = "BIRDCAM_MODEL", default_value = models::default_model().id)]
+    #[arg(long, global = true, env = "AFFUT_MODEL", default_value = models::default_model().id)]
     model: String,
     /// Camera IP or host, optionally with :port (default: the model's)
-    #[arg(long, global = true, env = "BIRDCAM_HOST")]
+    #[arg(long, global = true, env = "AFFUT_HOST")]
     host: Option<String>,
     /// Timeout in seconds for every request (default: per command)
     #[arg(long, global = true)]
@@ -95,7 +95,7 @@ enum Command {
         #[command(flatten)]
         confirm: Confirm,
     },
-    /// Change the camera's WiFi password (read from the BIRDCAM_NEW_PASSWORD
+    /// Change the camera's WiFi password (read from the AFFUT_NEW_PASSWORD
     /// variable or typed on stdin, never from the command line)
     WifiPassword(Confirm),
     /// Run the local web app
@@ -123,7 +123,7 @@ enum Command {
 #[derive(Args)]
 struct BleTarget {
     /// Bluetooth address, needed when several cameras are in range
-    #[arg(long, env = "BIRDCAM_BLE")]
+    #[arg(long, env = "AFFUT_BLE")]
     camera: Option<String>,
 }
 
@@ -212,14 +212,14 @@ fn main() -> Result<()> {
         Options {
             timeout: cli.timeout.map(Duration::from_secs),
             on_exchange: trace.then(|| {
-                Box::new(|e: &birdcam_core::Exchange| {
+                Box::new(|e: &affut_core::Exchange| {
                     let status = e.http_status.map_or("-".into(), |s| s.to_string());
                     let at = e.unix_ms / 1000;
                     eprintln!(
                         "[{at}] > {}\n< {status} in {} ms\n{}",
                         e.url, e.latency_ms, e.body
                     );
-                }) as birdcam_core::Sink
+                }) as affut_core::Sink
             }),
         },
     );
@@ -235,7 +235,7 @@ fn run(cli: Cli, camera: Arc<dyn Camera>) -> Result<()> {
             }
         }
         Command::Scan => {
-            let found = birdcam_ble::scan()?;
+            let found = affut_ble::scan()?;
             if json {
                 println!("{}", serde_json::to_string_pretty(&found)?);
             } else if found.is_empty() {
@@ -248,11 +248,11 @@ fn run(cli: Cli, camera: Arc<dyn Camera>) -> Result<()> {
             }
         }
         Command::Wake(target) => {
-            birdcam_ble::set_wifi(true, target.camera.as_deref())?;
+            affut_ble::set_wifi(true, target.camera.as_deref())?;
             println!("ok; join the camera's WiFi in a few seconds");
         }
         Command::Sleep(target) => {
-            birdcam_ble::set_wifi(false, target.camera.as_deref())?;
+            affut_ble::set_wifi(false, target.camera.as_deref())?;
             println!("ok");
         }
         Command::Status => {
@@ -364,7 +364,7 @@ fn run(cli: Cli, camera: Arc<dyn Camera>) -> Result<()> {
         }
         Command::WifiPassword(confirm) => {
             let confirmed = confirm.require()?;
-            let password = match std::env::var("BIRDCAM_NEW_PASSWORD") {
+            let password = match std::env::var("AFFUT_NEW_PASSWORD") {
                 Ok(p) => p,
                 Err(_) => {
                     eprint!("New password (visible while typing): ");
@@ -378,7 +378,7 @@ fn run(cli: Cli, camera: Arc<dyn Camera>) -> Result<()> {
             println!("ok; the camera may need a restart");
         }
         Command::Serve { listen, assets } => {
-            birdcam_web::serve(camera, listen, assets)?;
+            affut_web::serve(camera, listen, assets)?;
         }
         Command::Mock {
             listen,
@@ -386,9 +386,9 @@ fn run(cli: Cli, camera: Arc<dyn Camera>) -> Result<()> {
             no_files,
             delay_ms,
         } => {
-            let mock = birdcam_mock::Mock::start(
+            let mock = affut_mock::Mock::start(
                 &listen,
-                birdcam_mock::MockOptions {
+                affut_mock::MockOptions {
                     no_range,
                     no_files,
                     delay: Duration::from_millis(delay_ms),
@@ -498,15 +498,15 @@ fn live(camera: &Arc<dyn Camera>, command: LiveCommand) -> Result<()> {
                 "tcp",
                 "-fflags",
                 "nobuffer",
-                &birdcam_web::checked_stream_url(&url)?,
+                &affut_web::checked_stream_url(&url)?,
             ]))?;
         }
         LiveCommand::Snapshot { out } => {
             tool(
-                Process::new(birdcam_web::ffmpeg())
+                Process::new(affut_web::ffmpeg())
                     .args(["-nostdin", "-loglevel", "error", "-y"])
                     .args(["-rtsp_transport", "tcp", "-timeout", "10000000"])
-                    .args(["-i", &birdcam_web::checked_stream_url(&url)?])
+                    .args(["-i", &affut_web::checked_stream_url(&url)?])
                     .args(["-frames:v", "1", "-update", "1"])
                     .arg(&out),
             )?;
@@ -517,7 +517,7 @@ fn live(camera: &Arc<dyn Camera>, command: LiveCommand) -> Result<()> {
 }
 
 fn stats(url: &str, seconds: u64) -> Result<()> {
-    use birdcam_stream::{Event, LiveStream};
+    use affut_stream::{Event, LiveStream};
     let (send, receive) = std::sync::mpsc::channel();
     let stream = LiveStream::start(url, move |event| {
         let _ = send.send(match event {

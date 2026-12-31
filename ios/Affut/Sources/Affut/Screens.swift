@@ -38,7 +38,7 @@ struct SettingsScreen: View {
 
     private var locationFooter: String {
         tagger.denied
-            ? "Allow location for Birdcam in iOS Settings."
+            ? "Allow location for Affût in iOS Settings."
             : "Saved in your photos and videos. Anyone you share them with can see where they were taken."
     }
 
@@ -59,7 +59,7 @@ struct SettingsScreen: View {
         if let wake = state.model?.wake {
             Section(header: Text("Bluetooth"), footer: Text(footer)) {
                 if waker.remembered == nil {
-                    FeederList(waker: waker)
+                    NearbyList(waker: waker)
                     Button("Find cameras") { waker.search(wake) }
                 } else {
                     Button("Turn the camera's Wi-Fi off") { waker.switchWifi(wake, on: false) }

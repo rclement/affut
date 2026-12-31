@@ -1,5 +1,5 @@
 [package]
-name = "birdcam-stream"
+name = "affut-stream"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

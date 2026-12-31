@@ -1,16 +1,16 @@
 import SwiftUI
 
 /// The cameras found over Bluetooth, nearest first. Tapping one remembers it.
-struct FeederList: View {
+struct NearbyList: View {
     @ObservedObject var waker: Waker
 
     var body: some View {
-        ForEach(waker.feeders.sorted { $0.rssi > $1.rssi }) { feeder in
-            Button { waker.choose(feeder) } label: {
+        ForEach(waker.nearby.sorted { $0.rssi > $1.rssi }) { found in
+            Button { waker.choose(found) } label: {
                 HStack {
-                    Text(feeder.name)
+                    Text(found.name)
                     Spacer()
-                    ProgressView(value: min(max(Double(feeder.rssi + 100) / 60, 0), 1))
+                    ProgressView(value: min(max(Double(found.rssi + 100) / 60, 0), 1))
                         .frame(width: 70)
                 }
             }
@@ -54,11 +54,11 @@ struct ConnectGuide: View {
     private func content(_ wake: WakeProfile) -> some View {
         if waker.remembered == nil {
             title("Choose your camera")
-            if waker.feeders.isEmpty {
-                Text("Stand near the feeder.").foregroundColor(.secondary)
+            if waker.nearby.isEmpty {
+                Text("Stand near the camera.").foregroundColor(.secondary)
             } else {
                 Text("The strongest signal is usually the nearest.").foregroundColor(.secondary)
-                VStack(spacing: 16) { FeederList(waker: waker) }
+                VStack(spacing: 16) { NearbyList(waker: waker) }
             }
             status
             if waker.phase != .searching && waker.phase != .waking {

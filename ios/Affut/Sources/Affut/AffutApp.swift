@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct BirdcamApp: App {
+struct AffutApp: App {
     @UIApplicationDelegateAdaptor(Orientation.self) private var orientation
     @StateObject private var state = AppState()
     @Environment(\.scenePhase) private var phase

@@ -8,14 +8,14 @@ use std::process::{Child, Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use birdcam_core::models::{MODELS, Model, WakeProfile};
+use affut_core::models::{MODELS, Model, WakeProfile};
 use serde_json::Value;
 
 const SERVICE: &str = "org.bluez";
 const DEVICE: &str = "org.bluez.Device1";
 const CHARACTERISTIC: &str = "org.bluez.GattCharacteristic1";
 const SCAN: Duration = Duration::from_secs(20);
-/// Time given to other feeders to show up once one has been heard.
+/// Time given to other cameras to show up once one has been heard.
 const SETTLE: Duration = Duration::from_secs(4);
 
 fn fail(message: impl Into<String>) -> io::Error {
@@ -74,9 +74,9 @@ impl Drop for Scan {
     }
 }
 
-/// A feeder heard over Bluetooth.
+/// A camera heard over Bluetooth.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct Feeder {
+pub struct Nearby {
     pub address: String,
     pub name: String,
     /// Id of the matching camera model.
@@ -96,10 +96,10 @@ fn recognise(name: &str) -> Option<(&'static Model, &'static WakeProfile)> {
     })
 }
 
-/// Feeders present now, strongest first. BlueZ remembers devices that are
+/// Cameras present now, strongest first. BlueZ remembers devices that are
 /// gone, but only gives a signal strength to those it can hear.
-fn feeders(objects: &serde_json::Map<String, Value>) -> Vec<Feeder> {
-    let mut found: Vec<Feeder> = objects
+fn nearby(objects: &serde_json::Map<String, Value>) -> Vec<Nearby> {
+    let mut found: Vec<Nearby> = objects
         .iter()
         .filter_map(|(path, interfaces)| {
             let device = &interfaces[DEVICE];
@@ -107,7 +107,7 @@ fn feeders(objects: &serde_json::Map<String, Value>) -> Vec<Feeder> {
             let rssi = device["RSSI"]["data"].as_i64();
             let present = rssi.is_some() || device["Connected"]["data"] == true;
             let (model, _) = recognise(name)?;
-            present.then(|| Feeder {
+            present.then(|| Nearby {
                 model: model.id,
                 address: device["Address"]["data"].as_str().unwrap_or("").to_string(),
                 name: name.to_string(),
@@ -120,29 +120,29 @@ fn feeders(objects: &serde_json::Map<String, Value>) -> Vec<Feeder> {
     found
 }
 
-/// Listen until a feeder is heard, then a little longer for the others.
-fn listen() -> io::Result<Vec<Feeder>> {
-    if wait_for(SCAN, |o| (!feeders(o).is_empty()).then_some(()))?.is_some() {
+/// Listen until a camera is heard, then a little longer for the others.
+fn listen() -> io::Result<Vec<Nearby>> {
+    if wait_for(SCAN, |o| (!nearby(o).is_empty()).then_some(()))?.is_some() {
         sleep(SETTLE);
     }
-    Ok(feeders(&objects()?))
+    Ok(nearby(&objects()?))
 }
 
-pub fn scan() -> io::Result<Vec<Feeder>> {
+pub fn scan() -> io::Result<Vec<Nearby>> {
     let _scan = Scan::start()?;
     listen()
 }
 
-/// The feeder with this address, or the only one around. Never guesses.
-fn choose(found: Vec<Feeder>, address: Option<&str>) -> io::Result<Feeder> {
-    let mut matching: Vec<Feeder> = found
+/// The camera with this address, or the only one around. Never guesses.
+fn choose(found: Vec<Nearby>, address: Option<&str>) -> io::Result<Nearby> {
+    let mut matching: Vec<Nearby> = found
         .into_iter()
         .filter(|f| address.is_none_or(|a| f.address.eq_ignore_ascii_case(a)))
         .collect();
     match matching.len() {
         1 => Ok(matching.remove(0)),
         0 => Err(fail(
-            "no feeder found over Bluetooth; check that it is powered and in range",
+            "no camera found over Bluetooth; check that it is powered and in range",
         )),
         _ => {
             let list: Vec<_> = matching
@@ -153,7 +153,7 @@ fn choose(found: Vec<Feeder>, address: Option<&str>) -> io::Result<Feeder> {
                 })
                 .collect();
             Err(fail(format!(
-                "several feeders in range, choose one: {}",
+                "several cameras in range, choose one: {}",
                 list.join(", ")
             )))
         }
@@ -214,11 +214,11 @@ fn connect(device: &str, wanted: &str) -> io::Result<String> {
 /// the network takes some seconds more to appear or vanish.
 pub fn set_wifi(on: bool, address: Option<&str>) -> io::Result<()> {
     let _scan = Scan::start()?;
-    let feeder = choose(listen()?, address)?;
-    let (_, wake) = recognise(&feeder.name).ok_or_else(|| fail("unknown camera"))?;
-    let device = feeder.path;
+    let chosen = choose(listen()?, address)?;
+    let (_, wake) = recognise(&chosen.name).ok_or_else(|| fail("unknown camera"))?;
+    let device = chosen.path;
     let result = send(&device, wake, on);
-    // Even after a failure: a connected feeder stops advertising, which would
+    // Even after a failure: a connected camera stops advertising, which would
     // hide it from this and every other client.
     let _ = busctl(&["call", SERVICE, &device, DEVICE, "Disconnect"]);
     result
@@ -266,8 +266,8 @@ mod tests {
     }
 
     #[test]
-    fn lists_feeders_in_range_strongest_first() {
-        let found = feeders(&map(json!({
+    fn lists_nearby_in_range_strongest_first() {
+        let found = nearby(&map(json!({
             "/a": device("Keyboard", "K", Some(-40)),
             "/b": device("GCBT41", "FAR", Some(-80)),
             "/c": device("GCBT41", "GONE", None),

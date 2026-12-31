@@ -1,5 +1,5 @@
 import AVFoundation
-import CBirdcam
+import CAffut
 import Photos
 import SwiftUI
 
@@ -22,13 +22,13 @@ final class VideoSink: @unchecked Sendable {
 
     func handle(kind: Int32, data: UnsafeBufferPointer<UInt8>, a: Int32, b: Int32) {
         switch Int(kind) {
-        case BIRDCAM_FORMAT:
+        case AFFUT_FORMAT:
             let fresh = makeFormat(avcc: Data(buffer: data), width: a, height: b)
             lock.lock()
             format = fresh
             group = []
             lock.unlock()
-        case BIRDCAM_FRAME:
+        case AFFUT_FRAME:
             clock += Int64(b)
             show(data, keyframe: a != 0)
         default:
@@ -134,7 +134,7 @@ private struct Running {
     func stop() {
         // Blocks while the session closes, so not on the main thread.
         DispatchQueue.global().async {
-            birdcam_stream_stop(stream)
+            affut_stream_stop(stream)
             sink.release()
         }
     }
@@ -178,7 +178,7 @@ final class LivePlayer: ObservableObject {
                     }
                 }
                 let context = Unmanaged.passRetained(sink)
-                guard let stream = birdcam_stream_start(links.video, streamCallback, context.toOpaque()) else {
+                guard let stream = affut_stream_start(links.video, streamCallback, context.toOpaque()) else {
                     context.release()
                     throw CameraError(message: "Could not start the stream.")
                 }

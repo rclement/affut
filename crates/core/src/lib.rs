@@ -1,4 +1,4 @@
-//! Local-network client for WiFi access-point trail / bird-feeder cameras.
+//! Local-network client for WiFi access-point trail cameras.
 //!
 //! No cloud, no account: every request goes to the camera itself.
 //!

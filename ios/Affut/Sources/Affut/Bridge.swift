@@ -1,4 +1,4 @@
-import CBirdcam
+import CAffut
 import Foundation
 
 struct CameraError: LocalizedError {
@@ -19,7 +19,7 @@ struct CameraModel: Decodable, Hashable, Identifiable {
     let ssidPrefix: String
     let wake: WakeProfile?
 
-    static let all: [CameraModel] = (try? decode(take(birdcam_models()))) ?? []
+    static let all: [CameraModel] = (try? decode(take(affut_models()))) ?? []
 }
 
 struct DeviceInfo: Decodable {
@@ -58,7 +58,7 @@ struct LiveLinks: Decodable {
 
 private func take(_ text: UnsafeMutablePointer<CChar>?) -> Data {
     guard let text else { return Data() }
-    defer { birdcam_string_free(text) }
+    defer { affut_string_free(text) }
     return Data(String(cString: text).utf8)
 }
 
@@ -87,18 +87,18 @@ final class Camera: @unchecked Sendable {
     private let handle: OpaquePointer
 
     init?(model: String) {
-        guard let handle = birdcam_open(model, nil) else { return nil }
+        guard let handle = affut_open(model, nil) else { return nil }
         self.handle = handle
     }
 
-    deinit { birdcam_close(handle) }
+    deinit { affut_close(handle) }
 
     func call<T: Decodable>(_ method: String, _ params: [String: Any] = [:]) async throws -> T {
         let json = String(decoding: try JSONSerialization.data(withJSONObject: params), as: UTF8.self)
         return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
-                    let reply: Reply<T> = try decode(take(birdcam_call(self.handle, method, json)))
+                    let reply: Reply<T> = try decode(take(affut_call(self.handle, method, json)))
                     if let value = reply.ok {
                         continuation.resume(returning: value)
                     } else {

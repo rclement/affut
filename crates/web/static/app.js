@@ -11,7 +11,7 @@ function element(tag, props = {}, ...children) {
 async function api(path, body) {
   const options = body === undefined ? {} : {
     method: "POST",
-    headers: { "X-Birdcam": "1", "Content-Type": "application/json" },
+    headers: { "X-Affut": "1", "Content-Type": "application/json" },
     body: JSON.stringify(body),
   };
   const response = await fetch(`/api/${path}`, options);
@@ -296,7 +296,7 @@ document.addEventListener("fullscreenchange", () => {
 function download(blob, extension) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const url = URL.createObjectURL(blob);
-  element("a", { href: url, download: `birdcam-${stamp}.${extension}` }).click();
+  element("a", { href: url, download: `affut-${stamp}.${extension}` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 

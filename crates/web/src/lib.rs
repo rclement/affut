@@ -8,12 +8,12 @@ mod live;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use birdcam_core::types::DeviceInfo;
-use birdcam_core::{Camera, start_heartbeat};
+use affut_core::types::DeviceInfo;
+use affut_core::{Camera, start_heartbeat};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 pub use live::{checked_stream_url, ffmpeg};
@@ -79,7 +79,7 @@ fn allowed(request: &Request, port: u16) -> bool {
             .iter()
             .any(|name| h == format!("{name}:{port}"))
     });
-    let write_ok = *request.method() == Method::Get || header_value(request, "X-Birdcam").is_some();
+    let write_ok = *request.method() == Method::Get || header_value(request, "X-Affut").is_some();
     host_ok && write_ok
 }
 

@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
-use birdcam_core::download::download;
-use birdcam_core::types::{MediaFile, Mode};
-use birdcam_core::{Camera, Confirmed, Error, Result};
+use affut_core::download::download;
+use affut_core::types::{MediaFile, Mode};
+use affut_core::{Camera, Confirmed, Error, Result};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};

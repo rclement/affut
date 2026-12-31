@@ -1,5 +1,5 @@
 [package]
-name = "birdcam-ffi"
+name = "affut-ffi"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -8,7 +8,7 @@ publish.workspace = true
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
-birdcam-core.workspace = true
-birdcam-rpc.workspace = true
-birdcam-stream.workspace = true
+affut-core.workspace = true
+affut-rpc.workspace = true
+affut-stream.workspace = true
 serde_json = "1.0.157"

@@ -2,7 +2,7 @@ use std::io::Read;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use birdcam_core::{Error, Result};
+use affut_core::{Error, Result};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -84,7 +84,7 @@ fn route(app: &App, request: &mut Request, path: &str, get: bool) -> Result<Opti
     let camera = app.camera.as_ref();
     if let Some(method) = method_of(get, path) {
         let params = if get { Value::Null } else { body(request)? };
-        return birdcam_rpc::call(camera, method, params);
+        return affut_rpc::call(camera, method, params);
     }
     let value = match (get, path) {
         (true, "/api/status") => status(app),
@@ -92,10 +92,10 @@ fn route(app: &App, request: &mut Request, path: &str, get: bool) -> Result<Opti
             let links = camera.live_links()?;
             json!({ "video": links.video, "photo": links.photo, "ffmpeg": live::has_ffmpeg() })
         }
-        (true, "/api/cameras") => json!(birdcam_ble::scan()?),
+        (true, "/api/cameras") => json!(affut_ble::scan()?),
         (false, "/api/wifi") => {
             let b: WifiBody = body(request)?;
-            birdcam_ble::set_wifi(b.on, Some(&b.address))?;
+            affut_ble::set_wifi(b.on, Some(&b.address))?;
             json!({ "ok": true })
         }
         (false, "/api/live/stop") => {
@@ -118,7 +118,10 @@ fn status(app: &App) -> Value {
         return json!({ "connected": false, "host": host });
     }
     let mut details = app.details.lock().unwrap();
-    if details.as_ref().is_none_or(|(at, _)| at.elapsed() > DETAILS_AGE) {
+    if details
+        .as_ref()
+        .is_none_or(|(at, _)| at.elapsed() > DETAILS_AGE)
+    {
         match app.camera.info() {
             Ok(info) => *details = Some((Instant::now(), info)),
             Err(e) => return json!({ "connected": true, "host": host, "error": e.to_string() }),

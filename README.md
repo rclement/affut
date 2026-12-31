@@ -1,6 +1,6 @@
-# Birdcam
+# Affût
 
-A local client for a WiFi access-point bird-feeder camera (tested on a ZX5470,
+A local client for WiFi access-point trail cameras (tested on a ZX5470 in a bird feeder,
 firmware `ZX-5470CLSF_20240129`). No cloud, no account.
 
 ## Use
@@ -43,7 +43,7 @@ the camera's control service hung, and its video service stopped describing the
 stream. Power-cycle the camera, then `wake` it. To record what led up to it:
 
 ```sh
-nix-shell --run 'cargo run -- --trace serve' 2> birdcam.log
+nix-shell --run 'cargo run -- --trace serve' 2> affut.log
 ```
 
 ## Layout
@@ -55,7 +55,7 @@ nix-shell --run 'cargo run -- --trace serve' 2> birdcam.log
 | `crates/stream` | H.264 over RTSP in pure Rust, for devices without ffmpeg. |
 | `crates/ffi` | C interface for mobile apps. |
 | `crates/ble` | WiFi on/off over Bluetooth on Linux (BlueZ). |
-| `crates/cli` | The `birdcam` binary. |
+| `crates/cli` | The `affut` binary. |
 | `crates/web` | Local web server and static frontend (no build step). |
 | `crates/mock` | Fake camera speaking the `novatek` protocol. |
 | `ios` | SwiftUI app using `crates/ffi`. |
@@ -64,7 +64,7 @@ nix-shell --run 'cargo run -- --trace serve' 2> birdcam.log
 
 ## Adding a camera
 
-`birdcam models` lists what is supported; pick one with `--model`.
+`affut models` lists what is supported; pick one with `--model`.
 
 - **Same protocol:** add an entry to `MODELS` in `crates/core/src/models.rs`
   (address, network name and, if it has one, the Bluetooth wake profile). The
@@ -135,5 +135,5 @@ light and dark colours that follow the system (the iOS icon has one look), kept
 as a separate file. After changing the source, render the iOS icon again:
 
 ```sh
-nix-shell -p librsvg --run 'rsvg-convert -w 1024 -h 1024 assets/icon.svg -o ios/Birdcam/Resources/AppIcon.png'
+nix-shell -p librsvg --run 'rsvg-convert -w 1024 -h 1024 assets/icon.svg -o ios/Affut/Resources/AppIcon.png'
 ```

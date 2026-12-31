@@ -8,7 +8,7 @@ import VideoToolbox
 /// costs no quality and little battery. Not thread-safe: the owner locks.
 final class Recorder {
     let url = FileManager.default.temporaryDirectory
-        .appendingPathComponent("birdcam-\(UUID().uuidString).mov")
+        .appendingPathComponent("affut-\(UUID().uuidString).mov")
     private let writer: AVAssetWriter
     private let input: AVAssetWriterInput
     private var started = false
@@ -81,7 +81,7 @@ func decodeLast(_ samples: [CMSampleBuffer], format: CMVideoFormatDescription) -
 func saveToPhotos(_ change: @escaping () -> Void) async throws {
     let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
     guard status == .authorized || status == .limited else {
-        throw CameraError(message: "Allow Birdcam to add photos in Settings.")
+        throw CameraError(message: "Allow Affût to add photos in Settings.")
     }
     try await PHPhotoLibrary.shared().performChanges(change)
 }

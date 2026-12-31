@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use birdcam_core::download::download;
-use birdcam_core::protocols::novatek::{Novatek, device_path_to_url_path};
-use birdcam_core::{Camera, Confirmed, Error, Options};
-use birdcam_mock::{Mock, MockOptions, media_bytes};
+use affut_core::download::download;
+use affut_core::protocols::novatek::{Novatek, device_path_to_url_path};
+use affut_core::{Camera, Confirmed, Error, Options};
+use affut_mock::{Mock, MockOptions, media_bytes};
 
 fn start(options: MockOptions) -> (Mock, Novatek) {
     let mock = Mock::start("127.0.0.1:0", options).unwrap();
@@ -12,7 +12,7 @@ fn start(options: MockOptions) -> (Mock, Novatek) {
 }
 
 fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("birdcam-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("affut-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -25,7 +25,10 @@ fn info_from_captured_replies() {
     assert_eq!(info.ssid.as_deref(), Some("CAM_a8f8"));
     assert_eq!(info.firmware.as_deref(), Some("ZX-5470CLSF_20240129"));
     assert_eq!(info.battery, Some(1));
-    assert_eq!(info.battery_level, Some(birdcam_core::types::BatteryLevel::Medium));
+    assert_eq!(
+        info.battery_level,
+        Some(affut_core::types::BatteryLevel::Medium)
+    );
     assert_eq!(info.card_state, Some(0));
 }
 
@@ -69,7 +72,7 @@ fn set_setting_validates_then_sends_the_value() {
 fn rejected_status_is_an_error() {
     let (_mock, camera) = start(MockOptions::default());
     assert!(matches!(
-        camera.set_mode(birdcam_core::types::Mode::Photo),
+        camera.set_mode(affut_core::types::Mode::Photo),
         Err(Error::Rejected {
             cmd: 3001,
             status: -36

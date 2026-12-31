@@ -75,7 +75,7 @@ struct CaptureInfo {
             ],
             kCGImagePropertyTIFFDictionary: [
                 kCGImagePropertyTIFFModel: camera,
-                kCGImagePropertyTIFFSoftware: "Birdcam",
+                kCGImagePropertyTIFFSoftware: "Affût",
                 kCGImagePropertyTIFFDateTime: taken,
             ],
         ]
@@ -105,7 +105,7 @@ struct CaptureInfo {
         var items = [
             item(.quickTimeMetadataCreationDate, format("yyyy-MM-dd'T'HH:mm:ssxx")),
             item(.quickTimeMetadataModel, camera),
-            item(.quickTimeMetadataSoftware, "Birdcam"),
+            item(.quickTimeMetadataSoftware, "Affût"),
         ]
         if let position = location?.coordinate {
             items.append(item(

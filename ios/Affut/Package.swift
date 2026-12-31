@@ -3,21 +3,21 @@
 import PackageDescription
 
 let package = Package(
-    name: "Birdcam",
+    name: "Affut",
     platforms: [.iOS(.v15)],
     products: [
         // xtool expects exactly one library product: the app.
-        .library(name: "Birdcam", targets: ["Birdcam"]),
+        .library(name: "Affut", targets: ["Affut"]),
     ],
     targets: [
-        .target(name: "CBirdcam"),
+        .target(name: "CAffut"),
         .target(
-            name: "Birdcam",
-            dependencies: ["CBirdcam"],
+            name: "Affut",
+            dependencies: ["CAffut"],
             linkerSettings: [
                 // Built by ../build.sh.
                 .unsafeFlags(["-L\(Context.packageDirectory)/lib"]),
-                .linkedLibrary("birdcam_ffi"),
+                .linkedLibrary("affut_ffi"),
                 .linkedFramework("CoreFoundation"),
             ]
         ),

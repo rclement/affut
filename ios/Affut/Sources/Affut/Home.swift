@@ -107,7 +107,7 @@ struct HomeScreen: View {
             }
         }
         .onChange(of: player.sink != nil) { playing in
-            // Watching the feeder should not let the screen lock.
+            // Watching the camera should not let the screen lock.
             UIApplication.shared.isIdleTimerDisabled = playing
         }
         .task(id: phase == .active) {

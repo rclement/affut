@@ -3,6 +3,89 @@
 version = 4
 
 [[package]]
+name = "affut-ble"
+version = "0.1.0"
+dependencies = [
+ "affut-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "affut-cli"
+version = "0.1.0"
+dependencies = [
+ "affut-ble",
+ "affut-core",
+ "affut-mock",
+ "affut-stream",
+ "affut-web",
+ "anyhow",
+ "clap",
+ "serde_json",
+]
+
+[[package]]
+name = "affut-core"
+version = "0.1.0"
+dependencies = [
+ "affut-mock",
+ "chrono",
+ "roxmltree",
+ "serde",
+ "thiserror",
+ "ureq",
+]
+
+[[package]]
+name = "affut-ffi"
+version = "0.1.0"
+dependencies = [
+ "affut-core",
+ "affut-rpc",
+ "affut-stream",
+ "serde_json",
+]
+
+[[package]]
+name = "affut-mock"
+version = "0.1.0"
+dependencies = [
+ "tiny_http",
+]
+
+[[package]]
+name = "affut-rpc"
+version = "0.1.0"
+dependencies = [
+ "affut-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "affut-stream"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "retina",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "affut-web"
+version = "0.1.0"
+dependencies = [
+ "affut-ble",
+ "affut-core",
+ "affut-rpc",
+ "serde",
+ "serde_json",
+ "tiny_http",
+]
+
+[[package]]
 name = "android_system_properties"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -90,89 +173,6 @@ name = "base64"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
-
-[[package]]
-name = "birdcam-ble"
-version = "0.1.0"
-dependencies = [
- "birdcam-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "birdcam-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "birdcam-ble",
- "birdcam-core",
- "birdcam-mock",
- "birdcam-stream",
- "birdcam-web",
- "clap",
- "serde_json",
-]
-
-[[package]]
-name = "birdcam-core"
-version = "0.1.0"
-dependencies = [
- "birdcam-mock",
- "chrono",
- "roxmltree",
- "serde",
- "thiserror",
- "ureq",
-]
-
-[[package]]
-name = "birdcam-ffi"
-version = "0.1.0"
-dependencies = [
- "birdcam-core",
- "birdcam-rpc",
- "birdcam-stream",
- "serde_json",
-]
-
-[[package]]
-name = "birdcam-mock"
-version = "0.1.0"
-dependencies = [
- "tiny_http",
-]
-
-[[package]]
-name = "birdcam-rpc"
-version = "0.1.0"
-dependencies = [
- "birdcam-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "birdcam-stream"
-version = "0.1.0"
-dependencies = [
- "futures-util",
- "retina",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "birdcam-web"
-version = "0.1.0"
-dependencies = [
- "birdcam-ble",
- "birdcam-core",
- "birdcam-rpc",
- "serde",
- "serde_json",
- "tiny_http",
-]
 
 [[package]]
 name = "bitstream-io"

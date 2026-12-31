@@ -12,12 +12,12 @@ jobs=${JOBS:-3}
 
 nix develop "path:$ios/toolchain" -c env IPHONEOS_DEPLOYMENT_TARGET=15.0 \
     cargo build --manifest-path "$root/Cargo.toml" --release -j "$jobs" \
-    -p birdcam-ffi --target aarch64-apple-ios --target-dir "$root/target/ios"
+    -p affut-ffi --target aarch64-apple-ios --target-dir "$root/target/ios"
 
-mkdir -p "$ios/Birdcam/lib"
-cp "$root/target/ios/aarch64-apple-ios/release/libbirdcam_ffi.a" "$ios/Birdcam/lib/"
+mkdir -p "$ios/Affut/lib"
+cp "$root/target/ios/aarch64-apple-ios/release/libaffut_ffi.a" "$ios/Affut/lib/"
 
-cd "$ios/Birdcam"
+cd "$ios/Affut"
 case ${1:-build} in
     build) nix develop "path:$(realpath "$xtool_flake")" -c xtool dev build ;;
     install) nix develop "path:$(realpath "$xtool_flake")" -c xtool dev ;;

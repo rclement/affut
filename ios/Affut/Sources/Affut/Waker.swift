@@ -1,10 +1,10 @@
 import CoreBluetooth
 import SwiftUI
 
-/// Finds feeders over Bluetooth LE and switches their Wi-Fi on or off, using
+/// Finds cameras over Bluetooth LE and switches their Wi-Fi on or off, using
 /// the wake profile the Rust library describes. Remembers the camera you chose.
 final class Waker: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeripheralDelegate {
-    struct Feeder: Identifiable {
+    struct Nearby: Identifiable {
         let peripheral: CBPeripheral
         let name: String
         var rssi: Int
@@ -16,7 +16,7 @@ final class Waker: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         case failed(String)
     }
 
-    @Published private(set) var feeders: [Feeder] = []
+    @Published private(set) var nearby: [Nearby] = []
     @Published private(set) var phase = Phase.idle
     /// The camera to wake without asking.
     @Published private(set) var remembered = UserDefaults.standard.string(forKey: "camera").flatMap(UUID.init)
@@ -49,13 +49,13 @@ final class Waker: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
     }
 
     /// Remember a camera from the list and wake it.
-    func choose(_ feeder: Feeder) {
+    func choose(_ found: Nearby) {
         guard target == nil else { return }
-        remembered = feeder.id
-        UserDefaults.standard.set(feeder.id.uuidString, forKey: "camera")
+        remembered = found.id
+        UserDefaults.standard.set(found.id.uuidString, forKey: "camera")
         mayWakeAlone = true
         lastWake = Date()
-        send(feeder.peripheral, on: true)
+        send(found.peripheral, on: true)
     }
 
     func forget() {
@@ -75,7 +75,7 @@ final class Waker: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         timeout?.cancel()
         self.profile = profile
         self.pending = pending
-        feeders = []
+        nearby = []
         phase = pending == nil ? .searching : .waking
         if let central {
             startScan(central)
@@ -89,7 +89,7 @@ final class Waker: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         guard phase == .searching || phase == .waking, target == nil else { return }
         guard central.state == .poweredOn else {
             if central.state == .unauthorized {
-                phase = .failed("Allow Bluetooth for Birdcam in Settings.")
+                phase = .failed("Allow Bluetooth for Affût in Settings.")
             } else if central.state == .poweredOff {
                 phase = .failed("Turn Bluetooth on, then try again.")
             }
@@ -124,7 +124,7 @@ final class Waker: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
-    /// Always disconnects: a connected feeder stops advertising.
+    /// Always disconnects: a connected camera stops advertising.
     private func finish(_ next: Phase) {
         timeout?.cancel()
         if let target { central?.cancelPeripheralConnection(target) }
@@ -146,10 +146,10 @@ final class Waker: NSObject, ObservableObject, CBCentralManagerDelegate, CBPerip
         guard let name, let profile, name.hasPrefix(profile.namePrefix), rssi.intValue < 0 else { return }
         if let pending, peripheral.identifier == remembered {
             send(peripheral, on: pending)
-        } else if let i = feeders.firstIndex(where: { $0.id == peripheral.identifier }) {
-            feeders[i].rssi = rssi.intValue
+        } else if let i = nearby.firstIndex(where: { $0.id == peripheral.identifier }) {
+            nearby[i].rssi = rssi.intValue
         } else {
-            feeders.append(Feeder(peripheral: peripheral, name: name, rssi: rssi.intValue))
+            nearby.append(Nearby(peripheral: peripheral, name: name, rssi: rssi.intValue))
         }
     }
 

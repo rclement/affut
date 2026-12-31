@@ -8,9 +8,9 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
-birdcam-core = { path = "crates/core" }
-birdcam-web = { path = "crates/web" }
-birdcam-mock = { path = "crates/mock" }
-birdcam-stream = { path = "crates/stream" }
-birdcam-rpc = { path = "crates/rpc" }
-birdcam-ble = { path = "crates/ble" }
+affut-core = { path = "crates/core" }
+affut-web = { path = "crates/web" }
+affut-mock = { path = "crates/mock" }
+affut-stream = { path = "crates/stream" }
+affut-rpc = { path = "crates/rpc" }
+affut-ble = { path = "crates/ble" }

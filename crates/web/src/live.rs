@@ -5,13 +5,13 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use birdcam_core::{Error, Result};
+use affut_core::{Error, Result};
 use tiny_http::{Request, Response};
 
 use crate::App;
 
 pub fn ffmpeg() -> String {
-    std::env::var("BIRDCAM_FFMPEG").unwrap_or_else(|_| "ffmpeg".into())
+    std::env::var("AFFUT_FFMPEG").unwrap_or_else(|_| "ffmpeg".into())
 }
 
 pub(crate) fn has_ffmpeg() -> bool {
