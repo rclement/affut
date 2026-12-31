@@ -55,3 +55,49 @@ jobs:
         with:
           persist-credentials: false
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
+  build:
+    name: Build CLI and web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The web app is compiled into the CLI.
+      - run: cargo build --release --locked -p affut-cli
+      - name: Serve the web app against the fake camera
+        run: |
+          bin=target/release/affut
+          "$bin" mock &
+          "$bin" --host 127.0.0.1:8254 serve &
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 \
+            http://127.0.0.1:8787/ | grep -F '<title>Affût</title>'
+          curl -fsS http://127.0.0.1:8787/api/status
+
+  ios:
+    name: Build iOS app
+    # Apple's SDK comes with Xcode, hence macOS.
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      # Keep in step with the version used for local builds.
+      XTOOL_VERSION: "1.27.0"
+      XTOOL_SHA256: cdb817bb7cb68dc625c077373ade66ba9e8b19bf42c511d82494a67de12091b3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install && rustup target add aarch64-apple-ios
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install xtool
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o xtool.app.zip \
+            "https://github.com/xtool-org/xtool/releases/download/$XTOOL_VERSION/xtool.app.zip"
+          echo "$XTOOL_SHA256  xtool.app.zip" | shasum -a 256 -c
+          ditto -x -k xtool.app.zip .
+          echo "$RUNNER_TEMP/xtool.app/Contents/Resources/bin" >> "$GITHUB_PATH"
+      - run: ./ios/build.sh
