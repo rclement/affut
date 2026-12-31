@@ -120,6 +120,19 @@ as a separate file. After changing the source, render the iOS icon again:
 nix-shell -p librsvg --run 'rsvg-convert -w 1024 -h 1024 assets/icon.svg -o ios/Affut/Resources/AppIcon.png'
 ```
 
+## CI
+
+Every push to `main` and every pull request is formatted, linted and tested, and
+dependencies are checked for advisories and licenses (also weekly). The iOS app
+is not built in CI. To run the main checks locally:
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+nix-shell -p cargo-deny --run 'cargo deny check'
+```
+
 ## License
 
 Copyright (C) 2026 Romain Clement
