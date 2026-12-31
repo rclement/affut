@@ -123,8 +123,9 @@ nix-shell -p librsvg --run 'rsvg-convert -w 1024 -h 1024 assets/icon.svg -o ios/
 ## CI
 
 Every push to `main` and every pull request is formatted, linted and tested, and
-dependencies are checked for advisories and licenses (also weekly). The iOS app
-is not built in CI. To run the main checks locally:
+dependencies are checked for advisories and licenses (also weekly). The CLI with
+its web app is built on Linux, and the unsigned iOS app on macOS. Nothing is
+published. To run the main checks locally:
 
 ```sh
 cargo fmt --all --check
