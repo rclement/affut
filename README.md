@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.svg" width="160" alt="Affût logo: the head of an Atlantic puffin in a camera lens">
+  <img src="assets/icon.svg" width="160" alt="Affût logo: a long-tailed tit in a camera lens">
 </p>
 
 # Affût

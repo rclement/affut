@@ -3,36 +3,44 @@
     /* light: a day sky, with a rim that stands out on a pale tab bar */
     circle[stroke] { stroke: #1f7a6d; }
     @media (prefers-color-scheme: dark) {
-      /* dusk sky, pale rim, and a lighter head so it does not sink into it */
+      /* dusk sky, pale rim, and lighter dark feathers so they do not sink into it */
       circle[fill="#bfe6e0"] { fill: #14303a; }
       circle[stroke] { stroke: #bfe6e0; }
       path[fill="#1b2733"] { fill: #4b637a; }
+      path[fill="#22303c"] { fill: #8aa0b4; stroke: #8aa0b4; }
     }
   </style>
   <defs>
     <clipPath id="lens"><circle cx="512" cy="512" r="380"/></clipPath>
-    <clipPath id="beak"><path id="b" d="M594 314C722 330 842 420 884 540C890 566 880 586 858 590C800 648 704 674 596 668C570 560 568 420 594 314Z"/></clipPath>
+    <clipPath id="body"><circle cx="565" cy="465" r="215"/></clipPath>
   </defs>
   <circle cx="512" cy="512" r="380" fill="#bfe6e0"/>
-  <g clip-path="url(#lens)">
-    <!-- black head, nape and back -->
-    <path d="M150 920C190 790 235 700 235 540C235 320 350 208 480 208C562 208 620 252 645 320L650 660C700 730 720 830 720 920Z" fill="#1b2733"/>
-    <!-- white breast, below the black collar -->
-    <path d="M418 920C430 830 510 776 600 768C680 764 730 830 752 920Z" fill="#fdf6e9"/>
-    <!-- pale face -->
-    <path d="M620 320C530 268 390 296 340 410C292 525 326 640 434 684C500 712 570 704 630 660Z" fill="#eceae4"/>
+  <g clip-path="url(#lens)"><g transform="translate(-48 40)">
+    <!-- the long tail: black with white edges -->
+    <path d="M430 540L190 850C180 872 204 892 226 878L500 620Z" fill="#1b2733"/>
+    <path d="M442 570L206 866" stroke="#fdf6e9" stroke-width="18" stroke-linecap="round"/>
+    <!-- perch -->
+    <path d="M330 720C480 690 660 700 920 650" fill="none" stroke="#8a5a36" stroke-width="46" stroke-linecap="round"/>
+  <path d="M540 660v45M625 655v45" stroke="#3b2a20" stroke-width="20" stroke-linecap="round"/>
+  <!-- round, fluffy body -->
+  <g clip-path="url(#body)">
+    <rect width="1024" height="1024" fill="#fdf6e9"/>
+    <!-- rosy belly -->
+    <ellipse cx="500" cy="660" rx="210" ry="120" fill="#e9bdb4"/>
+    <!-- black back and wing -->
+    <path d="M300 300C420 330 500 390 560 470C590 550 520 630 420 660L280 600Z" fill="#1b2733"/>
+    <!-- rosy shoulder -->
+    <path d="M390 400C470 400 540 450 550 505C480 520 410 490 370 440Z" fill="#c98b84"/>
+    <path d="M410 560C450 565 490 550 520 525M400 610C440 615 475 600 505 580" fill="none" stroke="#fdf6e9" stroke-width="14" stroke-linecap="round"/>
+    <!-- broad dark brow running to the back -->
+    <path d="M790 350C720 290 610 270 520 300C450 325 400 370 370 430C450 420 520 390 580 370C650 345 720 345 790 385Z" fill="#1b2733"/>
   </g>
-  <!-- beak: slate base, yellow ridge, orange hooked tip -->
-  <g clip-path="url(#beak)">
-    <rect x="500" y="280" width="440" height="440" fill="#e85a2c"/>
-    <path d="M500 280H650C712 420 712 560 672 720H500Z" fill="#5b6b7c"/>
-    <path d="M650 280C712 420 712 560 672 720" fill="none" stroke="#f4c542" stroke-width="30"/>
-    <path d="M560 530C690 526 790 540 900 582" fill="none" stroke="#8f2f1c" stroke-width="12"/>
-  </g>
-  <path d="M594 314C568 420 570 560 596 668" fill="none" stroke="#f4c542" stroke-width="20" stroke-linecap="round"/>
-  <!-- eye -->
-  <circle cx="505" cy="420" r="40" fill="#14212b"/>
-  <circle cx="519" cy="406" r="13" fill="#fff"/>
-  <!-- lens rim -->
+  <!-- tiny stubby bill -->
+  <path d="M765 415L822 440L768 466Z" fill="#22303c" stroke="#22303c" stroke-width="8" stroke-linejoin="round"/>
+  <!-- eye with its yellow ring -->
+  <circle cx="690" cy="412" r="40" fill="#f4c542"/>
+  <circle cx="690" cy="412" r="29" fill="#14212b"/>
+  <circle cx="701" cy="401" r="10" fill="#fff"/>
+  </g></g>
   <circle cx="512" cy="512" r="394" fill="none" stroke="#fdf6e9" stroke-width="30"/>
 </svg>
