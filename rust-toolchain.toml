@@ -1,0 +1,5 @@
+# Used by rustup, locally and in CI. Renovate bumps the version.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

@@ -16,8 +16,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Pinned so a new compiler cannot turn a green build red. Bump on purpose.
-  RUST_TOOLCHAIN: "1.100.1"
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -29,10 +27,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Rust
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal -c clippy,rustfmt
-          rustup default "$RUST_TOOLCHAIN"
+      # The version comes from rust-toolchain.toml.
+      - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings

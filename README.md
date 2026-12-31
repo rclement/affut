@@ -133,6 +133,9 @@ cargo test --workspace
 nix-shell -p cargo-deny --run 'cargo deny check'
 ```
 
+[Renovate](renovate.json) updates crates, actions and the Rust version in
+[rust-toolchain.toml](rust-toolchain.toml), once releases are a week old.
+
 ## License
 
 Copyright (C) 2026 Romain Clement
