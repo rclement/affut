@@ -8,10 +8,11 @@ mod live;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use birdcam_core::types::DeviceInfo;
 use birdcam_core::{Camera, start_heartbeat};
 use tiny_http::{Header, Method, Request, Response, Server};
 
@@ -24,6 +25,8 @@ pub(crate) struct App {
     pub(crate) connected: AtomicBool,
     /// Bumped to end the running live stream.
     pub(crate) stream: AtomicU64,
+    /// The camera's details and when they were read.
+    pub(crate) details: Mutex<Option<(Instant, DeviceInfo)>>,
     assets: Option<PathBuf>,
 }
 
@@ -42,6 +45,7 @@ pub fn serve(
         camera,
         connected: AtomicBool::new(false),
         stream: AtomicU64::new(0),
+        details: Mutex::new(None),
         assets,
     });
     let state = app.clone();

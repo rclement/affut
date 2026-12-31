@@ -2,100 +2,160 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
   <title>Birdcam</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Birdcam</h1>
-    <span id="link" class="badge">connecting…</span>
-    <dl id="info"></dl>
-  </header>
-  <p id="message" role="status"></p>
-  <main>
-    <section class="wide">
-      <h2>Camera WiFi <button id="scan">Find cameras</button></h2>
-      <ul id="cameras"></ul>
-      <p class="hint">Over Bluetooth. After waking a camera, join its <code>CAM_…</code> network. With several cameras, the strongest signal is usually the nearest.</p>
-    </section>
+  <svg hidden xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-files" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M18.97 9.84 L21.48 10.47 L21.48 13.53 L18.97 14.16 L18.46 15.41 L19.78 17.62 L17.62 19.78 L15.41 18.46 L14.16 18.97 L13.53 21.48 L10.47 21.48 L9.84 18.97 L8.59 18.46 L6.38 19.78 L4.22 17.62 L5.54 15.41 L5.03 14.16 L2.52 13.53 L2.52 10.47 L5.03 9.84 L5.54 8.59 L4.22 6.38 L6.38 4.22 L8.59 5.54 L9.84 5.03 L10.47 2.52 L13.53 2.52 L14.16 5.03 L15.41 5.54 L17.62 4.22 L19.78 6.38 L18.46 8.59z"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M7 6.500a8 8 0 1 0 10 0"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="m15 11 6-3v8l-6-3z"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><path d="M7 3h11v18H5V8z"/><path d="M10 6v3M13 6v3M16 6v3"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
 
-    <section class="wide">
-      <h2>Live view</h2>
-      <div class="screen"><img id="video" alt="" hidden><span id="video-off">stopped</span></div>
-      <div class="row">
-        <button id="live-start">Start</button>
-        <button id="live-stop">Stop</button>
-        <button id="live-save">Save frame</button>
+  <div id="app">
+    <header id="top">
+      <span id="dot" class="dot" role="img" aria-label="Not connected"></span>
+      <span id="offline">Offline</span>
+      <span id="battery" hidden><span class="cell"><i></i></span><span id="battery-word"></span></span>
+      <span class="grow"></span>
+      <button id="open-files" class="icon" title="Files"><svg><use href="#i-files"/></svg></button>
+      <button id="open-settings" class="icon" title="Settings"><svg><use href="#i-settings"/></svg></button>
+      <button id="disconnect" class="icon" title="Disconnect" hidden><svg><use href="#i-power"/></svg></button>
+    </header>
+    <p id="card-recording" hidden><svg><use href="#i-card"/></svg> Recording on card</p>
+
+    <main id="stage">
+      <div id="picture" hidden>
+        <img id="video" alt="Live view">
+        <button id="pause" class="round big centre" title="Pause live view" hidden><svg><use href="#i-pause"/></svg></button>
+        <div id="paused" class="centre" hidden>
+          <button id="play" class="round big" title="Start live view"><svg><use href="#i-play"/></svg></button>
+        </div>
+        <div id="loading" class="centre" hidden><span class="spinner"></span><span id="loading-text"></span></div>
+        <div id="failed" class="centre" hidden><p id="failed-text"></p><button id="retry" class="pill">Try again</button></div>
       </div>
-      <p class="hint">RTSP: <code id="rtsp">–</code></p>
-    </section>
 
-    <section>
-      <h2>Controls</h2>
+      <div id="guide">
+        <svg class="hero"><use href="#i-video"/></svg>
+        <div id="choose">
+          <h1>Choose your camera</h1>
+          <p class="dim">Stand near the feeder. The strongest signal is usually the nearest.</p>
+          <ul id="cameras"></ul>
+          <button id="scan" class="pill primary">Find cameras</button>
+        </div>
+        <div id="steps">
+          <h1 id="steps-title">Connect to your camera</h1>
+          <ol>
+            <li id="step-wake">Wake the camera</li>
+            <li>Join <b id="network">CAM_…</b> in this computer's Wi-Fi menu. The network takes about 15 seconds to appear.</li>
+            <li>Come back here. The picture starts by itself.</li>
+          </ol>
+          <button id="wake" class="pill primary">Wake camera</button>
+          <button id="forget" class="link">Choose another camera</button>
+        </div>
+        <p id="wake-status" class="dim" role="status"></p>
+        <p class="dim looking"><span class="spinner small"></span> Looking for the camera on Wi-Fi</p>
+      </div>
+    </main>
+
+    <p class="note" role="status"></p>
+
+    <footer id="controls">
+      <span class="side"></span>
+      <button id="record" class="round" title="Record video"><svg><use href="#i-video"/></svg></button>
+      <button id="shutter" title="Take photo"></button>
+      <span class="slot">
+        <button id="card" class="round" title="Camera card" aria-expanded="false" hidden><svg><use href="#i-card"/></svg></button>
+        <span id="card-menu" class="menu" hidden>
+          <button id="card-photo">Take photo on the card</button>
+          <button id="card-record">Record on the card</button>
+        </span>
+      </span>
+      <span class="side end"><button id="full" class="icon" title="Full screen"><svg><use href="#i-full"/></svg></button></span>
+    </footer>
+    <span id="timer" hidden></span>
+  </div>
+
+  <dialog id="files-panel">
+    <div class="bar">
+      <h2>Files</h2>
+      <button id="files-reload" class="link">Reload</button>
+      <form method="dialog"><button class="icon" title="Close"><svg><use href="#i-close"/></svg></button></form>
+    </div>
+    <p class="note" role="status"></p>
+    <ul id="files"></ul>
+  </dialog>
+
+  <dialog id="settings-panel">
+    <div class="bar">
+      <h2>Settings</h2>
+      <button id="settings-reload" class="link">Reload</button>
+      <form method="dialog"><button class="icon" title="Close"><svg><use href="#i-close"/></svg></button></form>
+    </div>
+    <p class="note" role="status"></p>
+
+    <div id="settings" class="group"></div>
+    <div class="group"><button id="sync" class="link">Set camera clock to this computer's time</button></div>
+
+    <h3>Camera</h3>
+    <dl id="info" class="group"></dl>
+
+    <h3>Bluetooth</h3>
+    <div class="group">
+      <button id="off" class="link">Turn the camera's Wi-Fi off</button>
+      <button id="forget-2" class="link danger">Forget this camera</button>
+    </div>
+    <p class="dim">Turning the Wi-Fi off when you are done saves the camera's battery.</p>
+
+    <details>
+      <summary>Advanced</summary>
       <div class="row">Mode
-        <button data-mode="photo">Photo</button>
-        <button data-mode="video">Video</button>
-        <button data-mode="playback">Playback</button>
+        <button data-mode="photo" class="pill">Photo</button>
+        <button data-mode="video" class="pill">Video</button>
+        <button data-mode="playback" class="pill">Playback</button>
       </div>
+      <p class="dim">RTSP: <code id="rtsp">–</code></p>
+
+      <h3>Protocol console</h3>
+      <form id="raw" class="row">
+        <label>cmd <input name="cmd" type="number" required></label>
+        <label>par <input name="par" type="number"></label>
+        <label>str <input name="str"></label>
+        <label><input name="confirm" type="checkbox"> allow destructive</label>
+        <button class="pill">Send</button>
+      </form>
+      <pre id="reply"></pre>
       <div class="row">
-        <button id="photo">Take photo</button>
-        <button id="record-start">Record</button>
-        <button id="record-stop">Stop recording</button>
+        <button id="log-reload" class="pill">Refresh wire log</button>
+        <label><input id="log-heartbeat" type="checkbox"> include heartbeats</label>
       </div>
-      <div class="row"><button id="sync">Set camera clock</button></div>
-      <p class="hint">Photo and recording need a card.</p>
-    </section>
+      <pre id="log"></pre>
 
-    <section>
-      <h2>Settings <button id="settings-reload">Reload</button></h2>
-      <div id="settings"></div>
-    </section>
-
-    <section class="wide">
-      <h2>Files <button id="files-reload">Reload</button></h2>
-      <table><tbody id="files"></tbody></table>
-    </section>
-
-    <section class="wide">
-      <details>
-        <summary>Protocol console</summary>
-        <form id="raw" class="row">
-          <label>cmd <input name="cmd" type="number" required></label>
-          <label>par <input name="par" type="number"></label>
-          <label>str <input name="str"></label>
-          <label><input name="confirm" type="checkbox"> allow destructive</label>
-          <button>Send</button>
-        </form>
-        <pre id="reply"></pre>
-        <div class="row">
-          <button id="log-reload">Refresh wire log</button>
-          <label><input id="log-heartbeat" type="checkbox"> include heartbeats</label>
-        </div>
-        <pre id="log"></pre>
-      </details>
-    </section>
-
-    <section class="wide danger">
-      <details>
-        <summary>Maintenance (destructive)</summary>
-        <div class="row">
-          <button data-action="format">Format card</button>
-          <button data-action="reset">Factory reset</button>
-          <button data-action="wifi-restart">Restart WiFi</button>
-        </div>
-        <form data-action="wifi-name" class="row">
-          <input name="value" placeholder="New WiFi name" maxlength="32" required>
-          <button>Rename network</button>
-        </form>
-        <form data-action="wifi-password" class="row">
-          <input name="value" type="password" placeholder="New WiFi password" minlength="8" maxlength="63" required>
-          <button>Change password</button>
-        </form>
-      </details>
-    </section>
-  </main>
+      <h3 class="danger">Maintenance (destructive)</h3>
+      <div class="row">
+        <button data-action="format" class="pill danger">Format card</button>
+        <button data-action="reset" class="pill danger">Factory reset</button>
+        <button data-action="wifi-restart" class="pill danger">Restart Wi-Fi</button>
+      </div>
+      <form data-action="wifi-name" class="row">
+        <input name="value" placeholder="New Wi-Fi name" maxlength="32" required>
+        <button class="pill danger">Rename network</button>
+      </form>
+      <form data-action="wifi-password" class="row">
+        <input name="value" type="password" placeholder="New Wi-Fi password" minlength="8" maxlength="63" required>
+        <button class="pill danger">Change password</button>
+      </form>
+    </details>
+  </dialog>
 </body>
 </html>

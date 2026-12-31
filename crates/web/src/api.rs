@@ -1,5 +1,6 @@
 use std::io::Read;
 use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
 
 use birdcam_core::{Error, Result};
 use serde::Deserialize;
@@ -86,14 +87,7 @@ fn route(app: &App, request: &mut Request, path: &str, get: bool) -> Result<Opti
         return birdcam_rpc::call(camera, method, params);
     }
     let value = match (get, path) {
-        (true, "/api/status") => match camera.info() {
-            Ok(info) => json!({ "connected": true, "host": camera.host(), "info": info }),
-            Err(e) => json!({
-                "connected": app.connected.load(Ordering::Relaxed),
-                "host": camera.host(),
-                "error": e.to_string(),
-            }),
-        },
+        (true, "/api/status") => status(app),
         (true, "/api/live") => {
             let links = camera.live_links()?;
             json!({ "video": links.video, "photo": links.photo, "ffmpeg": live::has_ffmpeg() })
@@ -111,6 +105,27 @@ fn route(app: &App, request: &mut Request, path: &str, get: bool) -> Result<Opti
         _ => return Ok(None),
     };
     Ok(Some(value))
+}
+
+/// How long the camera's details are reused. The page asks every few seconds,
+/// and reading them takes several requests.
+const DETAILS_AGE: Duration = Duration::from_secs(60);
+
+fn status(app: &App) -> Value {
+    let host = app.camera.host();
+    if !app.connected.load(Ordering::Relaxed) {
+        *app.details.lock().unwrap() = None;
+        return json!({ "connected": false, "host": host });
+    }
+    let mut details = app.details.lock().unwrap();
+    if details.as_ref().is_none_or(|(at, _)| at.elapsed() > DETAILS_AGE) {
+        match app.camera.info() {
+            Ok(info) => *details = Some((Instant::now(), info)),
+            Err(e) => return json!({ "connected": true, "host": host, "error": e.to_string() }),
+        }
+    }
+    let info = details.as_ref().map(|(_, info)| info);
+    json!({ "connected": true, "host": host, "info": info })
 }
 
 fn decode(value: &str) -> String {
