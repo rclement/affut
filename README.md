@@ -7,6 +7,24 @@
 A local client for WiFi access-point trail cameras (tested on a ZX5470 in a bird feeder,
 firmware `ZX-5470CLSF_20240129`). No cloud, no account.
 
+## Screenshots
+
+The web app, against the built-in fake camera with a drawn picture:
+
+| Live view | Settings |
+|---|---|
+| ![Live view with shutter and video buttons](docs/screenshots/live.png) | ![Settings panel](docs/screenshots/settings.png) |
+
+## Supported cameras
+
+| Model | Id | Tested firmware | Protocol notes |
+|---|---|---|---|
+| VisorTech ZX5470 bird feeder | `zx5470` | `ZX-5470CLSF_20240129` | [zx5470.md](protocols/zx5470.md) |
+
+Photos, recording and files on an SD card are not yet tested. Have another
+camera that works, or nearly works? Please open an issue with its model and
+firmware version. Leave your Wi-Fi password out of any logs you attach.
+
 ## Use
 
 The camera's WiFi is off until asked for over Bluetooth. Wake it, join
@@ -136,6 +154,23 @@ nix-shell -p cargo-deny --run 'cargo deny check'
 
 [Renovate](renovate.json) updates crates, actions and the Rust version in
 [rust-toolchain.toml](rust-toolchain.toml), once releases are a week old.
+
+## Security
+
+- **The camera has no authentication.** Anyone who joins its Wi-Fi can change
+  its settings, erase its card or reset it, and requests are not encrypted.
+  Change the factory Wi-Fi password (`affut wifi-password`; not yet tested on a
+  real camera).
+- **The web app has no login**, so it only listens on your own computer. Do not
+  put it, or the camera, behind a proxy or tunnel that others can reach.
+
+## Disclaimer
+
+Affût is an independent project, not affiliated with or endorsed by any camera
+maker or vendor. It was written for personal use and interoperability, from a
+study of how the camera and its app talk over the local network, checked against
+a real camera. It contains no vendor code or assets. Product names belong to
+their owners. Use it at your own risk.
 
 ## License
 
