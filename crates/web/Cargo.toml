@@ -3,6 +3,7 @@ name = "affut-web"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 affut-ble.workspace = true

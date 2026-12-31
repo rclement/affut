@@ -115,3 +115,11 @@ as a separate file. After changing the source, render the iOS icon again:
 ```sh
 nix-shell -p librsvg --run 'rsvg-convert -w 1024 -h 1024 assets/icon.svg -o ios/Affut/Resources/AppIcon.png'
 ```
+
+## License
+
+Copyright (C) 2026 Romain Clement
+
+Affût is free software: you can redistribute it and/or modify it under the terms
+of the GNU Affero General Public License, version 3 or (at your option) any later
+version. It comes without any warranty. See [LICENSE](LICENSE).

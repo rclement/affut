@@ -3,6 +3,7 @@ name = "affut-mock"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 tiny_http = "0.12.2"
