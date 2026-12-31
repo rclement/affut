@@ -22,7 +22,7 @@ fn scratch(name: &str) -> std::path::PathBuf {
 fn info_from_captured_replies() {
     let (_mock, camera) = start(MockOptions::default());
     let info = camera.info().unwrap();
-    assert_eq!(info.ssid.as_deref(), Some("CAM_a8f8"));
+    assert_eq!(info.ssid.as_deref(), Some("CAM_0000"));
     assert_eq!(info.firmware.as_deref(), Some("ZX-5470CLSF_20240129"));
     assert_eq!(info.battery, Some(1));
     assert_eq!(

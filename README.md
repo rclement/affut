@@ -15,7 +15,7 @@ The camera's WiFi is off until asked for over Bluetooth. Wake it, join
 ```sh
 cargo run -- scan                        # cameras in Bluetooth range
 cargo run -- wake                        # add --camera ADDRESS if several
-nmcli connection up CAM_a8f8
+nmcli connection up CAM_xxxx
 cargo run -- status
 cargo run -- settings list
 cargo run -- settings set PIR_SENSITIVITY medium
